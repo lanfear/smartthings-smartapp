@@ -6,47 +6,62 @@ blueprint:
   source_url: https://github.com/lanfear/smartthings-smartapp/blob/main/homeassistant/blueprints/automation/daylight_nightlight_room.yaml
   description: >-
     Motion-driven room lighting with separate Daylight and Nightlight schedules, ported from the SmartThings
-    "rule" SmartApp. One automation per room.
+    "rule" SmartApp.
 
 
-    - **Daylight rule**: between *Start of Day* and *Day ⇨ Night*, motion turns on the Daylight switches
+    A room uses four automations from this blueprint, one per **Rule**, all with the same settings. Each can then
+    be turned on/off, paused and traced on its own. The web dashboard creates and updates all four together;
+    by hand, create one per rule with identical settings.
+
+
+    - **Daylight**: between *Start of Day* and *Day ⇨ Night*, motion turns on the Daylight switches
     (at the Daylight level, if they dim) as long as the Daylight control switch is off.
 
-    - **Nightlight rule**: same, between *Day ⇨ Night* and *End of Day*, for the Nightlight switches.
+    - **Nightlight**: same, between *Day ⇨ Night* and *End of Night*, for the Nightlight switches.
 
-    - **Transition rule**: at *Day ⇨ Night*, if any Daylight switch is on, the Daylight-only switches turn off
+    - **Transition**: at *Day ⇨ Night*, if any Daylight switch is on, the Daylight-only switches turn off
     and the Nightlight switches move to the Nightlight level.
 
-    - **Idle rule**: after the idle timeout with no motion, every Daylight and Nightlight switch turns off.
-
-
-    Turn the automation itself off to disable everything (SmartThings' "All Rules" toggle).
+    - **Idle**: after the idle timeout with no motion, every Daylight and Nightlight switch turns off.
 
   input:
-    rules_section:
-      name: Control Options
-      icon: mdi:toggle-switch-outline
-      description: Enable or disable parts of the ruleset.
-      collapsed: true
+    rule_section:
+      name: Rule
+      icon: mdi:format-list-checks
       input:
-        enable_daylight:
-          name: Daylight rule
-          description: Disabling the Daylight rule also disables the Transition rule.
-          default: true
+        rule:
+          name: Rule
+          description: Which part of the room's ruleset this automation runs.
           selector:
-            boolean: {}
-        enable_nightlight:
-          name: Nightlight rule
-          description: Disabling the Nightlight rule also disables the Transition rule.
-          default: true
+            select:
+              mode: list
+              options:
+                - label: Daylight
+                  value: daylight
+                - label: Nightlight
+                  value: nightlight
+                - label: Idle
+                  value: idle
+                - label: Transition
+                  value: transition
+        daylight_automation:
+          name: Daylight automation (Transition only)
+          description: >-
+            The room's Daylight automation. Transition only runs while it's on. Leave empty to ignore.
+          default: ""
           selector:
-            boolean: {}
-        enable_idle:
-          name: Idle rule
-          description: Turn everything off when there's no motion.
-          default: true
+            entity:
+              filter:
+                - domain: automation
+        nightlight_automation:
+          name: Nightlight automation (Transition only)
+          description: >-
+            The room's Nightlight automation. Transition only runs while it's on. Leave empty to ignore.
+          default: ""
           selector:
-            boolean: {}
+            entity:
+              filter:
+                - domain: automation
 
     sensors_section:
       name: Sensors
@@ -191,29 +206,35 @@ blueprint:
               step: 1
               unit_of_measurement: s
 
-# motion triggers per sensor; the ANY/ALL rule and the "for long enough" check across all sensors are in the conditions
 mode: queued
 max_exceeded: silent
 
+# rendered once when the automation loads (limited templates), so the triggers this rule doesn't use stay disabled
+trigger_variables:
+  rule: !input rule
+
+# motion triggers per sensor; the ANY/ALL rule and the "for long enough" check across all sensors are in the actions
 triggers:
   - trigger: state
     id: motion_on
+    enabled: "{{ rule in ['daylight', 'nightlight'] }}"
     entity_id: !input motion_sensors
     to: "on"
     for: !input motion_delay
   - trigger: state
     id: motion_off
+    enabled: "{{ rule == 'idle' }}"
     entity_id: !input motion_sensors
     to: "off"
     for: !input idle_timeout
   - trigger: time
     id: transition
+    enabled: "{{ rule == 'transition' }}"
     at: !input day_night_time
 
 variables:
-  enable_daylight: !input enable_daylight
-  enable_nightlight: !input enable_nightlight
-  enable_idle: !input enable_idle
+  daylight_automation: !input daylight_automation
+  nightlight_automation: !input nightlight_automation
   motion_sensors: !input motion_sensors
   motion_delay: !input motion_delay
   idle_timeout: !input idle_timeout
@@ -253,16 +274,19 @@ variables:
   night_dim: "{{ night_switches | select('in', dimmable_lights) | list }}"
   night_plain: "{{ night_switches | reject('in', dimmable_lights) | list }}"
 
-conditions: []
+# backstop for the trigger `enabled` checks: only this rule's own trigger runs it (and counts as last_triggered)
+conditions:
+  - condition: template
+    value_template: >-
+      {{ trigger.id == {'daylight': 'motion_on', 'nightlight': 'motion_on', 'idle': 'motion_off',
+         'transition': 'transition'}[rule] }}
 
 actions:
   - choose:
-      # Daylight rule
-      - conditions:
-          - condition: trigger
-            id: motion_on
+      - alias: Daylight
+        conditions:
           - condition: template
-            value_template: "{{ enable_daylight }}"
+            value_template: "{{ rule == 'daylight' }}"
           - condition: time
             after: !input day_start_time
             before: !input day_night_time
@@ -293,12 +317,10 @@ actions:
                 target:
                   entity_id: "{{ day_plain }}"
 
-      # Nightlight rule
-      - conditions:
-          - condition: trigger
-            id: motion_on
+      - alias: Nightlight
+        conditions:
           - condition: template
-            value_template: "{{ enable_nightlight }}"
+            value_template: "{{ rule == 'nightlight' }}"
           - condition: time
             after: !input day_night_time
             before: !input night_end_time
@@ -329,12 +351,11 @@ actions:
                 target:
                   entity_id: "{{ night_plain }}"
 
-      # Idle rule: the ANY/ALL choice is inverted here, as in the SmartApp
-      - conditions:
-          - condition: trigger
-            id: motion_off
+      # the ANY/ALL choice is inverted here, as in the SmartApp
+      - alias: Idle
+        conditions:
           - condition: template
-            value_template: "{{ enable_idle }}"
+            value_template: "{{ rule == 'idle' }}"
           - condition: template
             value_template: >-
               {% set cutoff = now() - timedelta(seconds=idle_timeout_s - 1) %}
@@ -346,12 +367,15 @@ actions:
             target:
               entity_id: "{{ all_switches }}"
 
-      # Transition rule: only when both Daylight and Nightlight are enabled, and a Daylight switch is on
-      - conditions:
-          - condition: trigger
-            id: transition
+      # only while the room's Daylight and Nightlight automations are on (the SmartApp's enableTransitionRule)
+      - alias: Transition
+        conditions:
           - condition: template
-            value_template: "{{ enable_daylight and enable_nightlight }}"
+            value_template: "{{ rule == 'transition' }}"
+          - condition: template
+            value_template: >-
+              {{ (daylight_automation == '' or is_state(daylight_automation, 'on'))
+                 and (nightlight_automation == '' or is_state(nightlight_automation, 'on')) }}
           - condition: template
             value_template: "{{ day_switches | select('is_state', 'on') | list | count > 0 }}"
         sequence:
