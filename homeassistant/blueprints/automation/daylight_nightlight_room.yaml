@@ -1,0 +1,381 @@
+blueprint:
+  name: Single Room Daylight/Nightlight Controller
+  homeassistant:
+    min_version: 2024.10.0
+  domain: automation
+  source_url: https://github.com/lanfear/smartthings-smartapp/blob/main/homeassistant/blueprints/automation/daylight_nightlight_room.yaml
+  description: >-
+    Motion-driven room lighting with separate Daylight and Nightlight schedules, ported from the SmartThings
+    "rule" SmartApp. One automation per room.
+
+
+    - **Daylight rule**: between *Start of Day* and *Day ⇨ Night*, motion turns on the Daylight switches
+    (at the Daylight level, if they dim) as long as the Daylight control switch is off.
+
+    - **Nightlight rule**: same, between *Day ⇨ Night* and *End of Day*, for the Nightlight switches.
+
+    - **Transition rule**: at *Day ⇨ Night*, if any Daylight switch is on, the Daylight-only switches turn off
+    and the Nightlight switches move to the Nightlight level.
+
+    - **Idle rule**: after the idle timeout with no motion, every Daylight and Nightlight switch turns off.
+
+
+    Turn the automation itself off to disable everything (SmartThings' "All Rules" toggle).
+
+  input:
+    rules_section:
+      name: Control Options
+      icon: mdi:toggle-switch-outline
+      description: Enable or disable parts of the ruleset.
+      collapsed: true
+      input:
+        enable_daylight:
+          name: Daylight rule
+          description: Disabling the Daylight rule also disables the Transition rule.
+          default: true
+          selector:
+            boolean: {}
+        enable_nightlight:
+          name: Nightlight rule
+          description: Disabling the Nightlight rule also disables the Transition rule.
+          default: true
+          selector:
+            boolean: {}
+        enable_idle:
+          name: Idle rule
+          description: Turn everything off when there's no motion.
+          default: true
+          selector:
+            boolean: {}
+
+    sensors_section:
+      name: Sensors
+      icon: mdi:motion-sensor
+      input:
+        motion_sensors:
+          name: Motion sensors
+          description: The motion detectors that activate the rules.
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: binary_sensor
+                  device_class:
+                    - motion
+                    - occupancy
+                    - presence
+        motion_delay:
+          name: Motion required for
+          description: How long motion must last before lights turn on (0 = immediately).
+          default:
+            seconds: 0
+          selector:
+            duration: {}
+        idle_timeout:
+          name: Idle / off timeout
+          description: How long without motion before all lights turn off.
+          default:
+            minutes: 5
+          selector:
+            duration: {}
+        require_all_motion:
+          name: Require ALL sensors
+          description: >-
+            With several sensors, on means ALL must be active to turn lights on (and ANY going idle turns them off).
+            Off means ANY active sensor turns lights on, and they turn off only once ALL are idle.
+          default: false
+          selector:
+            boolean: {}
+
+    switches_section:
+      name: Switches
+      icon: mdi:lightbulb-group
+      input:
+        day_control_switch:
+          name: Daylight control switch
+          description: >-
+            Motion only triggers the Daylight rule while this is off, so a light someone already set isn't
+            overridden. It's also turned on with the Daylight switches.
+          selector:
+            entity:
+              filter:
+                - domain:
+                    - light
+                    - switch
+        day_active_switches:
+          name: Daylight active switches
+          description: Also turned on by the Daylight rule (in addition to the control switch).
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain:
+                    - light
+                    - switch
+        night_control_switch:
+          name: Nightlight control switch
+          description: Motion only triggers the Nightlight rule while this is off. It's also turned on with the Nightlight switches.
+          selector:
+            entity:
+              filter:
+                - domain:
+                    - light
+                    - switch
+        night_active_switches:
+          name: Nightlight active switches
+          description: Also turned on by the Nightlight rule (in addition to the control switch).
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain:
+                    - light
+                    - switch
+
+    timings_section:
+      name: Timings
+      icon: mdi:clock-outline
+      input:
+        day_start_time:
+          name: Start of Day
+          default: "08:00:00"
+          selector:
+            time: {}
+        day_night_time:
+          name: Day ⇨ Night
+          description: The Daylight window ends, the Nightlight window starts, and the Transition rule runs.
+          default: "20:00:00"
+          selector:
+            time: {}
+        night_end_time:
+          name: End of Night
+          description: The Nightlight window ends. It may be past midnight. Set it before Start of Day to leave a gap with no rule.
+          default: "08:00:00"
+          selector:
+            time: {}
+
+    levels_section:
+      name: Levels
+      icon: mdi:brightness-6
+      description: Applied to the lights that can dim. Plain switches just turn on.
+      collapsed: true
+      input:
+        day_level:
+          name: Daylight level
+          default: 50
+          selector:
+            number:
+              min: 10
+              max: 100
+              step: 5
+              unit_of_measurement: "%"
+        night_level:
+          name: Nightlight level
+          default: 15
+          selector:
+            number:
+              min: 10
+              max: 100
+              step: 5
+              unit_of_measurement: "%"
+        level_transition:
+          name: Fade time
+          description: Seconds a dimmable light takes to reach its level.
+          default: 5
+          selector:
+            number:
+              min: 0
+              max: 30
+              step: 1
+              unit_of_measurement: s
+
+# motion triggers per sensor; the ANY/ALL rule and the "for long enough" check across all sensors are in the conditions
+mode: queued
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    id: motion_on
+    entity_id: !input motion_sensors
+    to: "on"
+    for: !input motion_delay
+  - trigger: state
+    id: motion_off
+    entity_id: !input motion_sensors
+    to: "off"
+    for: !input idle_timeout
+  - trigger: time
+    id: transition
+    at: !input day_night_time
+
+variables:
+  enable_daylight: !input enable_daylight
+  enable_nightlight: !input enable_nightlight
+  enable_idle: !input enable_idle
+  motion_sensors: !input motion_sensors
+  motion_delay: !input motion_delay
+  idle_timeout: !input idle_timeout
+  require_all_motion: !input require_all_motion
+  day_control_switch: !input day_control_switch
+  day_active_switches: !input day_active_switches
+  night_control_switch: !input night_control_switch
+  night_active_switches: !input night_active_switches
+  day_level: !input day_level
+  night_level: !input night_level
+  level_transition: !input level_transition
+
+  motion_delay_s: >-
+    {{ (motion_delay.days | default(0)) * 86400 + (motion_delay.hours | default(0)) * 3600
+       + (motion_delay.minutes | default(0)) * 60 + (motion_delay.seconds | default(0)) }}
+  idle_timeout_s: >-
+    {{ (idle_timeout.days | default(0)) * 86400 + (idle_timeout.hours | default(0)) * 3600
+       + (idle_timeout.minutes | default(0)) * 60 + (idle_timeout.seconds | default(0)) }}
+
+  # the control switch is part of its rule's switches (dayControlSwitch + dayActiveSwitches in the SmartApp)
+  day_switches: "{{ ([day_control_switch] + day_active_switches) | unique | list }}"
+  night_switches: "{{ ([night_control_switch] + night_active_switches) | unique | list }}"
+  all_switches: "{{ (day_switches + night_switches) | unique | list }}"
+  day_only_switches: "{{ day_switches | reject('in', night_switches) | list }}"
+
+  # dimmable = a light with any color mode besides plain on/off; the rest just turn on
+  dimmable_lights: >-
+    {% set ns = namespace(out=[]) %}
+    {% for e in all_switches if e.startswith('light.') %}
+      {% if (state_attr(e, 'supported_color_modes') or ['onoff']) | reject('eq', 'onoff') | list | count > 0 %}
+        {% set ns.out = ns.out + [e] %}
+      {% endif %}
+    {% endfor %}
+    {{ ns.out }}
+  day_dim: "{{ day_switches | select('in', dimmable_lights) | list }}"
+  day_plain: "{{ day_switches | reject('in', dimmable_lights) | list }}"
+  night_dim: "{{ night_switches | select('in', dimmable_lights) | list }}"
+  night_plain: "{{ night_switches | reject('in', dimmable_lights) | list }}"
+
+conditions: []
+
+actions:
+  - choose:
+      # Daylight rule
+      - conditions:
+          - condition: trigger
+            id: motion_on
+          - condition: template
+            value_template: "{{ enable_daylight }}"
+          - condition: time
+            after: !input day_start_time
+            before: !input day_night_time
+          - condition: template
+            value_template: "{{ is_state(day_control_switch, 'off') }}"
+          - condition: template
+            value_template: >-
+              {% set cutoff = now() - timedelta(seconds=motion_delay_s - 1) %}
+              {% set ready = expand(motion_sensors) | selectattr('state', 'eq', 'on')
+                 | selectattr('last_changed', 'le', cutoff) | list | count %}
+              {{ ready >= (motion_sensors | count if require_all_motion else 1) }}
+        sequence:
+          - if:
+              - condition: template
+                value_template: "{{ day_dim | count > 0 }}"
+            then:
+              - action: light.turn_on
+                target:
+                  entity_id: "{{ day_dim }}"
+                data:
+                  brightness_pct: "{{ day_level }}"
+                  transition: "{{ level_transition }}"
+          - if:
+              - condition: template
+                value_template: "{{ day_plain | count > 0 }}"
+            then:
+              - action: homeassistant.turn_on
+                target:
+                  entity_id: "{{ day_plain }}"
+
+      # Nightlight rule
+      - conditions:
+          - condition: trigger
+            id: motion_on
+          - condition: template
+            value_template: "{{ enable_nightlight }}"
+          - condition: time
+            after: !input day_night_time
+            before: !input night_end_time
+          - condition: template
+            value_template: "{{ is_state(night_control_switch, 'off') }}"
+          - condition: template
+            value_template: >-
+              {% set cutoff = now() - timedelta(seconds=motion_delay_s - 1) %}
+              {% set ready = expand(motion_sensors) | selectattr('state', 'eq', 'on')
+                 | selectattr('last_changed', 'le', cutoff) | list | count %}
+              {{ ready >= (motion_sensors | count if require_all_motion else 1) }}
+        sequence:
+          - if:
+              - condition: template
+                value_template: "{{ night_dim | count > 0 }}"
+            then:
+              - action: light.turn_on
+                target:
+                  entity_id: "{{ night_dim }}"
+                data:
+                  brightness_pct: "{{ night_level }}"
+                  transition: "{{ level_transition }}"
+          - if:
+              - condition: template
+                value_template: "{{ night_plain | count > 0 }}"
+            then:
+              - action: homeassistant.turn_on
+                target:
+                  entity_id: "{{ night_plain }}"
+
+      # Idle rule: the ANY/ALL choice is inverted here, as in the SmartApp
+      - conditions:
+          - condition: trigger
+            id: motion_off
+          - condition: template
+            value_template: "{{ enable_idle }}"
+          - condition: template
+            value_template: >-
+              {% set cutoff = now() - timedelta(seconds=idle_timeout_s - 1) %}
+              {% set idle = expand(motion_sensors) | selectattr('state', 'eq', 'off')
+                 | selectattr('last_changed', 'le', cutoff) | list | count %}
+              {{ idle >= (1 if require_all_motion else motion_sensors | count) }}
+        sequence:
+          - action: homeassistant.turn_off
+            target:
+              entity_id: "{{ all_switches }}"
+
+      # Transition rule: only when both Daylight and Nightlight are enabled, and a Daylight switch is on
+      - conditions:
+          - condition: trigger
+            id: transition
+          - condition: template
+            value_template: "{{ enable_daylight and enable_nightlight }}"
+          - condition: template
+            value_template: "{{ day_switches | select('is_state', 'on') | list | count > 0 }}"
+        sequence:
+          - if:
+              - condition: template
+                value_template: "{{ day_only_switches | count > 0 }}"
+            then:
+              - action: homeassistant.turn_off
+                target:
+                  entity_id: "{{ day_only_switches }}"
+          - if:
+              - condition: template
+                value_template: "{{ night_dim | count > 0 }}"
+            then:
+              - action: light.turn_on
+                target:
+                  entity_id: "{{ night_dim }}"
+                data:
+                  brightness_pct: "{{ night_level }}"
+                  transition: "{{ level_transition }}"
+          - if:
+              - condition: template
+                value_template: "{{ night_plain | count > 0 }}"
+            then:
+              - action: homeassistant.turn_on
+                target:
+                  entity_id: "{{ night_plain }}"
