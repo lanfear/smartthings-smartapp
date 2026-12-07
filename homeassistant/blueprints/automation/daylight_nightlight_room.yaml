@@ -274,16 +274,18 @@ variables:
   night_dim: "{{ night_switches | select('in', dimmable_lights) | list }}"
   night_plain: "{{ night_switches | reject('in', dimmable_lights) | list }}"
 
-# backstop for the trigger `enabled` checks: only this rule's own trigger runs it (and counts as last_triggered)
+# every check for this automation's rule lives here, not in the actions: a run that does nothing (eg. the Nightlight
+# automation seeing daytime motion) then stops before its actions, so it doesn't log a run or update last_triggered
 conditions:
+  # backstop for the trigger `enabled` checks: only this rule's own trigger runs it
   - condition: template
     value_template: >-
       {{ trigger.id == {'daylight': 'motion_on', 'nightlight': 'motion_on', 'idle': 'motion_off',
          'transition': 'transition'}[rule] }}
-
-actions:
-  - choose:
+  - condition: or
+    conditions:
       - alias: Daylight
+        condition: and
         conditions:
           - condition: template
             value_template: "{{ rule == 'daylight' }}"
@@ -298,6 +300,57 @@ actions:
               {% set ready = expand(motion_sensors) | selectattr('state', 'eq', 'on')
                  | selectattr('last_changed', 'le', cutoff) | list | count %}
               {{ ready >= (motion_sensors | count if require_all_motion else 1) }}
+
+      - alias: Nightlight
+        condition: and
+        conditions:
+          - condition: template
+            value_template: "{{ rule == 'nightlight' }}"
+          - condition: time
+            after: !input day_night_time
+            before: !input night_end_time
+          - condition: template
+            value_template: "{{ is_state(night_control_switch, 'off') }}"
+          - condition: template
+            value_template: >-
+              {% set cutoff = now() - timedelta(seconds=motion_delay_s - 1) %}
+              {% set ready = expand(motion_sensors) | selectattr('state', 'eq', 'on')
+                 | selectattr('last_changed', 'le', cutoff) | list | count %}
+              {{ ready >= (motion_sensors | count if require_all_motion else 1) }}
+
+      # the ANY/ALL choice is inverted here, as in the SmartApp
+      - alias: Idle
+        condition: and
+        conditions:
+          - condition: template
+            value_template: "{{ rule == 'idle' }}"
+          - condition: template
+            value_template: >-
+              {% set cutoff = now() - timedelta(seconds=idle_timeout_s - 1) %}
+              {% set idle = expand(motion_sensors) | selectattr('state', 'eq', 'off')
+                 | selectattr('last_changed', 'le', cutoff) | list | count %}
+              {{ idle >= (1 if require_all_motion else motion_sensors | count) }}
+
+      # only while the room's Daylight and Nightlight automations are on (the SmartApp's enableTransitionRule)
+      - alias: Transition
+        condition: and
+        conditions:
+          - condition: template
+            value_template: "{{ rule == 'transition' }}"
+          - condition: template
+            value_template: >-
+              {{ (daylight_automation == '' or is_state(daylight_automation, 'on'))
+                 and (nightlight_automation == '' or is_state(nightlight_automation, 'on')) }}
+          - condition: template
+            value_template: "{{ day_switches | select('is_state', 'on') | list | count > 0 }}"
+
+# the conditions above already decided this rule should act; this just picks its steps
+actions:
+  - choose:
+      - alias: Daylight
+        conditions:
+          - condition: template
+            value_template: "{{ rule == 'daylight' }}"
         sequence:
           - if:
               - condition: template
@@ -321,17 +374,6 @@ actions:
         conditions:
           - condition: template
             value_template: "{{ rule == 'nightlight' }}"
-          - condition: time
-            after: !input day_night_time
-            before: !input night_end_time
-          - condition: template
-            value_template: "{{ is_state(night_control_switch, 'off') }}"
-          - condition: template
-            value_template: >-
-              {% set cutoff = now() - timedelta(seconds=motion_delay_s - 1) %}
-              {% set ready = expand(motion_sensors) | selectattr('state', 'eq', 'on')
-                 | selectattr('last_changed', 'le', cutoff) | list | count %}
-              {{ ready >= (motion_sensors | count if require_all_motion else 1) }}
         sequence:
           - if:
               - condition: template
@@ -351,33 +393,19 @@ actions:
                 target:
                   entity_id: "{{ night_plain }}"
 
-      # the ANY/ALL choice is inverted here, as in the SmartApp
       - alias: Idle
         conditions:
           - condition: template
             value_template: "{{ rule == 'idle' }}"
-          - condition: template
-            value_template: >-
-              {% set cutoff = now() - timedelta(seconds=idle_timeout_s - 1) %}
-              {% set idle = expand(motion_sensors) | selectattr('state', 'eq', 'off')
-                 | selectattr('last_changed', 'le', cutoff) | list | count %}
-              {{ idle >= (1 if require_all_motion else motion_sensors | count) }}
         sequence:
           - action: homeassistant.turn_off
             target:
               entity_id: "{{ all_switches }}"
 
-      # only while the room's Daylight and Nightlight automations are on (the SmartApp's enableTransitionRule)
       - alias: Transition
         conditions:
           - condition: template
             value_template: "{{ rule == 'transition' }}"
-          - condition: template
-            value_template: >-
-              {{ (daylight_automation == '' or is_state(daylight_automation, 'on'))
-                 and (nightlight_automation == '' or is_state(nightlight_automation, 'on')) }}
-          - condition: template
-            value_template: "{{ day_switches | select('is_state', 'on') | list | count > 0 }}"
         sequence:
           - if:
               - condition: template
