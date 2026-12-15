@@ -19,10 +19,9 @@ These steps are intentionally different than may of the example SmartApp Communi
 
 1) Clone this app to a local directory
 
-2) [Download NGrok](https://ngrok.com/download) and set up a **FREE** account, then configure NGrok according to the basic setup instructions on the download page.
-   - This is required assuming your development environment does not have a public-facing internet address
-   - this service sets up a secure tunnel that is required for proper OAuth communication between Samsung Cloud, your SmartThings Hub and your locally running development web-server
-   - After installing and setting it up, you do not need to manually run it, the node script `server-tunnel` runs ngrok internally
+2) *(optional)* [Download NGrok](https://ngrok.com/download) and set up a **FREE** account, then configure it according to the basic setup instructions on the download page.
+   - Only needed when a cloud service has to reach the local server (eg. webhooks or OAuth callbacks) and your development machine has no public address
+   - `npm run tunnel` runs it as a separate sidecar (`ngrok http` on the server's port); `npm run start` doesn't start it
 
 3) Create a file named `server/.env.local` containing the following text
 
@@ -62,10 +61,10 @@ MEASUREMENT_RETENTION_DAYS=30 # optional, how many days of recorded readings to 
 Run all of these from the single top-level `package.json` (there are no per-folder `package.json` files; client scripts are prefixed `client-` and server scripts `server-`)
    1) `npm install` (installs dependencies for both client and server)
    2) `npm run start` will start entire dev environment in a single console session (using concurrently); it first kills anything still listening on the server/client ports (`npm run kill`), so a host left running by a previous session won't block startup
-      1) alternatively, you can run individual parts of the `npm run start` command above to control each part individually (`npm run server-tunnel`, `npm run server-start`, `npm run client-start`)
+      1) alternatively, you can run individual parts of the `npm run start` command above to control each part individually (`npm run server-start`, `npm run client-start`)
       2) `npm run start` also re-runs lint on every source change (the `all|lint` process) — it only reports problems, it never blocks the build or host; `npm run lint` runs it once by hand, and `npm run lint:fix` applies eslint's auto-fixes
    3) [(Re)Verify The App In Samsung Developer Workspace](doc/APPVERIFY.md)
-      - **You must do this every time you start/restart `npm run server-tunnel` task which includes every time you run the main `npm run start` command**
+      - **You must do this every time the tunnel (`npm run tunnel`) restarts, since its public URL changes**
 
 ## Runtime Development
 
@@ -73,9 +72,9 @@ Finally! You are ready to develop!  Server and client changes are picked up auto
 
 To force a restart (eg. after a crash), type into the `npm run start` console and press enter:
 - `rs` — restart the server host (the default target)
-- `<name>:rs` or `<index>:rs` — restart another process, eg. `server|build:rs` or `3:rs` (names and indexes are `0 server|tunnel`, `1 server|build`, `2 server|host`, `3 client|build`, `4 client|host`, `5 all|lint`)
+- `<name>:rs` or `<index>:rs` — restart another process, eg. `server|build:rs` or `2:rs` (names and indexes are `0 server|build`, `1 server|host`, `2 client|build`, `3 client|host`, `4 all|lint`)
 
-You **do not want or need to restart the `server|tunnel` process**, and nothing above restarts it.  If you do restart it (including stopping `npm run start` with Ctrl-C), you will need to follow steps above to re-verify your App Registration with the new URL after NGrok restarts.
+The optional tunnel runs in its own console (`npm run tunnel`), so restarting `npm run start` leaves it, and its public URL, alone.
 
 When you make changes to the server/smartapp, and restart you do not need to uninstall or re-install a working development app.
 

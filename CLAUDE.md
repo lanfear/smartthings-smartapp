@@ -13,10 +13,11 @@ Local development requires an ngrok tunnel (OAuth callbacks from Samsung Cloud m
 All scripts run from the repo root. Combined scripts fan out via `concurrently`; per-side scripts are prefixed `client-` / `server-`.
 
 - `npm install` — install all dependencies (client + server)
-- `npm run start` — run the full dev environment in one flat `concurrently` (tunnel, server build/host watchers, client build/host watchers). It handles input: typing `rs` restarts the server host (default target), `<name>:rs` or `<index>:rs` restarts another process (e.g. `client|build:rs`), and the tunnel is never restarted. Each leaf `npm-watch` watches its own triggers (e.g. both client watchers watch `client/.env`), so there's no nesting. A `prestart` hook first runs `npm run kill` (`server-kill` + `client-kill`) to clear any host left running on either port
+- `npm run start` — run the full dev environment in one flat `concurrently` (server build/host watchers, client build/host watchers, lint watcher). It handles input: typing `rs` restarts the server host (default target), `<name>:rs` or `<index>:rs` restarts another process (e.g. `client|build:rs`). Each leaf `npm-watch` watches its own triggers (e.g. both client watchers watch `client/.env`), so there's no nesting. A `prestart` hook first runs `npm run kill` (`server-kill` + `client-kill`) to clear any host left running on either port
 - `npm run build` — build both server (`server-build`: `tsc -p server`) and client (`client-build`: `node tools/bundle.ts`, esbuild-based)
 - `npm run lint` — in parallel: three typechecks (`client-lint:tsc`, `server-lint:tsc`, and `tools-lint:tsc` for root files like `tools/` and `shared/` against the root `tsconfig.json`) plus one repo-wide eslint run (`lint:eslint`, `eslint .` with the single root config; build output and `node_modules` are ignored by the config); `npm run lint:fix` runs that eslint with `--fix`. The typechecks are `--incremental` (build info in `node_modules/.cache/tsc/`) and eslint uses `--cache`, so repeat runs are fast. `start` includes an `all|lint` process (`lint:watch`) that re-runs `lint` on source changes — report-only, its failures never stop the other processes. `build` doesn't lint
   - eslint's cache is keyed on each file's own content, so a type change (eg. in `shared/`) doesn't re-lint the files that use it: after one, run with a cold cache (`rm -rf node_modules/.cache/eslint`) before calling lint clean
+- `npm run tunnel` — optional sidecar, run on its own: `ngrok http` on the server's port, for when a cloud service needs to reach the local server (webhooks, OAuth callbacks). Nothing needs it today, and `start` doesn't run it
 - `npm run deploy` (`tools/deploy.mts`) — update a server checkout to `origin/main`, `npm ci`, build, restart the service, follow its log (reads `DEPLOY_SERVICE` / `DEPLOY_LOG` from `server/.env.local` or `server/.env`; see README)
 - `npm run kill-node-win` / `kill-node-linux` — force-kill stray node processes if a previous run didn't shut down cleanly; `client-kill` / `server-kill` kill just the process on that side's port, and `kill` runs both
 
@@ -25,7 +26,7 @@ Per-side (replace `client` with `server` as applicable). Naming pattern is `<sid
 - `npm run client-build` / `client-build:watch` — build once / rebuild on file change (uses `npm-watch`; watch config keys in `package.json` match the script names)
 - `npm run client-host` / `client-host:watch` — serve it once / restart on change (client: static `ws` server for `client/build`; server: `node server/build/server.js`)
 - `npm run client-lint:tsc` — that side's typecheck
-- `server`: `npm run server-tunnel` (ngrok only); `server-prod` is an alias for `server-host`, kept because production `.service` files may call it
+- `server`: `server-prod` is an alias for `server-host`, kept because production `.service` files may call it
 
 There is no test runner — neither side has a test suite.
 
