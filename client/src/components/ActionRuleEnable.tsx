@@ -5,7 +5,6 @@ import {createDropConfig, IDragAndDropType, type IDragAndDropItem} from '../fact
 import {ControlActionContainer, ActionLogo, ActionStatus} from '../factories/styleFactory';
 import executeRuleControl from '../operations/executeRuleControl';
 import {useLocationContextStore} from '../store/LocationContextStore';
-import type {IRuleComponentType} from '../types/sharedContracts';
 
 const ActionRuleEnable: React.FC<IActionRuleEnableProps> = ({words}) => {
   const locationId = useLocationContextStore(s => s.locationId);
@@ -13,15 +12,12 @@ const ActionRuleEnable: React.FC<IActionRuleEnableProps> = ({words}) => {
   const dropHookConfig = useMemo(() => {
     const onDrop = async (item: IDragAndDropItem): Promise<IDragAndDropItem> => {
       if (item.type === IDragAndDropType.App) {
-        await executeRuleControl(locationId!, item.id, 'all', true);
-      }
-      if (item.type === IDragAndDropType.Rule) {
-        await executeRuleControl(locationId!, item.id, item.subtype as IRuleComponentType, true);
+        await executeRuleControl(locationId!, item.id, true);
       }
       return item;
     };
 
-    return {...(createDropConfig(onDrop, [IDragAndDropType.Rule, IDragAndDropType.App]))};
+    return {...(createDropConfig(onDrop, [IDragAndDropType.App]))};
   }, [locationId]);
 
   const [collectedProps, drop] = useDrop(() => dropHookConfig, [locationId]);

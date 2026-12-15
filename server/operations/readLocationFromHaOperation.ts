@@ -11,7 +11,7 @@ const domainOf = (entityId: string): string => entityId.split('.')[0];
 /**
  * The location's rooms, devices, scenes and rule apps, from Home Assistant. Rooms are HA areas. Devices and scenes are
  * HA entities, keyed by entity id, shown when they're listed (see provider/haRegistry.ts - marking an entity hidden in
- * HA takes it off the dashboard) and in a shown area. There are no SmartThings rules here, so `rules` is always empty.
+ * HA takes it off the dashboard) and in a shown area.
  */
 const readLocationFromHaOperation = async (locationId: string): Promise<IResponseLocation> => {
   const {shownAreas, states, areaOf, isListed, label} = await readHaSnapshot();
@@ -37,7 +37,6 @@ const readLocationFromHaOperation = async (locationId: string): Promise<IRespons
       s => domainOf(s.entity_id) === 'binary_sensor' && motionDeviceClasses.includes(s.attributes.device_class ?? ''),
       state => (state === 'on' ? 'active' : 'inactive')
     ),
-    rules: [],
     apps: await readRuleAppsFromHaOperation(states)
   };
 };

@@ -52,9 +52,9 @@ export const createDragConfig = (type: IDragAndDropType, dragId: string, display
 });
 
 export const createDropConfig = (onDrop: (item: IDragAndDropItem, monitor: DropTargetMonitor) => Promise<IDragAndDropItem>, accept?: IDragAndDropType[]): IDropConfig => ({
-  accept: accept ?? [IDragAndDropType.App, IDragAndDropType.Device, IDragAndDropType.Power, IDragAndDropType.Rule],
+  accept: accept ?? [IDragAndDropType.App, IDragAndDropType.Device, IDragAndDropType.Power],
   drop: onDrop,
-  canDrop: item => (accept ?? [IDragAndDropType.App, IDragAndDropType.Device, IDragAndDropType.Power, IDragAndDropType.Rule]).some(a => a === item.type),
+  canDrop: item => (accept ?? [IDragAndDropType.App, IDragAndDropType.Device, IDragAndDropType.Power]).some(a => a === item.type),
   collect: collectMonitor => ({
     hovered: collectMonitor.isOver(),
     canDrop: collectMonitor.canDrop(),

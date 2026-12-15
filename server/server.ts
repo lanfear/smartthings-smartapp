@@ -6,7 +6,7 @@ import * as dotenv from 'dotenv';
 const serverDir = path.resolve(__dirname, '..');
 const envLocalPath = path.join(serverDir, '.env.local');
 dotenv.config({path: fs.existsSync(envLocalPath) ? envLocalPath : path.join(serverDir, '.env'), quiet: true});
-import type {Command, RuleRequest} from '@smartthings/core-sdk';
+import type {Command} from '@smartthings/core-sdk';
 import cors from 'cors';
 import express, {type Request} from 'express';
 import {StatusCodes} from 'http-status-codes';
@@ -14,7 +14,6 @@ import type {IResponseLocations, IResponseMeasurements, IRuleComponentType} from
 import {isMeasurementType} from './constants/measurements';
 import ReturnResultError from './exceptions/returnResultError';
 import {localOnlyMiddleware} from './middlewares';
-import deleteRuleOperation from './operations/deleteRuleOperation';
 import {executeDeviceCommandOnHa, executeSceneOnHa} from './operations/executeHaCommandOperation';
 import getWeatherOperation from './operations/getWeatherOperation';
 import listActivityOperation from './operations/listActivityOperation';
@@ -25,9 +24,7 @@ import {startMeasurementRecording} from './operations/recordMeasurementsOperatio
 import {cancelReEnableRuleTimers, reEnableRuleAfterDelay, restoreReEnableRuleTimers} from './operations/reEnableRuleAfterDelayOperation';
 import setHaAutomationEnabledOperation from './operations/setHaAutomationEnabledOperation';
 import {getHaConnection} from './provider/haClient';
-import sceneRoomStore from './provider/sceneRoomStore';
 import settings from './provider/settings';
-import {listInstalledApps} from './provider/smartAppContextStore';
 import smartAppControl from './provider/smartAppControl';
 import smartAppRule from './provider/smartAppRule';
 import getSmartThingsClient from './provider/smartThingsClient';
@@ -49,14 +46,6 @@ server.post('/smartapp/rule', (req, res) => {
 });
 
 server.use('/', localOnlyMiddleware);
-/**
- * list installed apps registered in the db
- */
-server.get('/app', async (_, res) => {
-  const installedAppIds = await listInstalledApps();
-  res.send(installedAppIds);
-});
-
 server.get('/locations', async (req, res) => {
   const locations: IResponseLocations = (await getSmartThingsClient().locations.list()).map(l => ({locationId: l.locationId, name: l.name}));
   res.json(locations);
@@ -123,12 +112,6 @@ server.post('/location/:id/scenes/:sceneId', async (req, res) => {
   res.send();
 });
 
-/* Associate a scene with (zero or more of) our own rooms - SmartThings has no concept of this itself */
-server.put('/location/:locationId/scenes/:sceneId/rooms', async (req: Request<{locationId: string; sceneId: string}>, res) => {
-  await sceneRoomStore.setRoomsForScene(req.params.locationId, req.params.sceneId, (req.body as {roomIds: string[]}).roomIds);
-  res.send();
-});
-
 /* Execute a device command: a SmartThings-shaped command, run on the HA entity id `deviceId` */
 server.post('/device/:deviceId', async (req, res) => {
   await executeDeviceCommandOnHa(req.params.deviceId, req.body as Command);
@@ -186,18 +169,6 @@ server.put('/location/:locationId/rule/:installedAppId/:ruleComponent/:enabled',
     throw e;
   }
 
-  res.send();
-});
-
-server.post('/location/:id/rule', async (req, res) => {
-  // someday we can do better than this, TS 4.17+ should support generic for Request type
-  const result = await getSmartThingsClient().rules.create(req.body as RuleRequest);
-  res.send(result);
-});
-
-server.delete('/location/:id/rule/:ruleId', async (req, res) => {
-  await deleteRuleOperation(req.params.id, req.params.ruleId);
-  res.statusCode = StatusCodes.NO_CONTENT;
   res.send();
 });
 

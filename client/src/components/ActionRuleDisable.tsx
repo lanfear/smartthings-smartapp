@@ -5,7 +5,6 @@ import {createDropConfig, IDragAndDropType, type IDragAndDropItem} from '../fact
 import {ControlActionContainer, ActionLogo, ActionStatus} from '../factories/styleFactory';
 import executeRuleControl from '../operations/executeRuleControl';
 import {useLocationContextStore} from '../store/LocationContextStore';
-import type {IRuleComponentType} from '../types/sharedContracts';
 
 const ActionRuleDisable: React.FC<IActionRuleDisableProps> = ({words, reEnableAfter}) => {
   const locationId = useLocationContextStore(s => s.locationId);
@@ -13,15 +12,12 @@ const ActionRuleDisable: React.FC<IActionRuleDisableProps> = ({words, reEnableAf
   const dropHookConfig = useMemo(() => {
     const onDrop = async (item: IDragAndDropItem): Promise<IDragAndDropItem> => {
       if (item.type === IDragAndDropType.App) {
-        await executeRuleControl(locationId!, item.id, 'all', false, reEnableAfter ?? null);
-      }
-      if (item.type === IDragAndDropType.Rule) {
-        await executeRuleControl(locationId!, item.id, item.subtype as IRuleComponentType, false, reEnableAfter ?? null);
+        await executeRuleControl(locationId!, item.id, false, reEnableAfter ?? null);
       }
       return item;
     };
 
-    return {...(createDropConfig(onDrop, [IDragAndDropType.Rule, IDragAndDropType.App]))};
+    return {...(createDropConfig(onDrop, [IDragAndDropType.App]))};
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locationId]);
 

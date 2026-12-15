@@ -44,40 +44,13 @@ export interface IDevice {
   value: string; // switch: 'on' | 'off', lock: 'locked' | 'unlocked', motion: 'active' | 'inactive'
 }
 
-// one install of the rule SmartApp - one room's set of rules
+// one room's set of rules - with Home Assistant, an automation made from our blueprint
 export interface IApp {
   installedAppId: string;
   displayName: string;
   ruleSummary: IRuleSummary;
-  // rule ids this install's saved rule data says it owns that no longer exist in SmartThings
-  missingRuleIds: string[];
   // epoch ms when each pending timed pause from the dashboard ends, by rule component ('all' = the whole install)
   reEnableAt: Partial<Record<IRuleComponentType | 'all', number>>;
-}
-
-export interface IRule {
-  id: string;
-  name: string;
-  ruleSummary?: IRuleSummary; // undefined for rules not created by one of our rule SmartApp installs
-  health: IRuleHealth;
-}
-
-/**
- * How a rule relates to the rule SmartApp installs, judged from its name (`app-<installedAppId>-rule` /
- * `-transition-rule`) and the rule ids each install saved as its current rules:
- * - ok: named for an install that still exists, and is one of the rules it saved as current
- * - staleDuplicate: named for an existing install, but not one of its current rules - a leftover copy (e.g. from two
- *   overlapping rule updates), safe to delete
- * - orphaned: named for an install that no longer exists (uninstalled while the server couldn't clean up)
- * - untracked: named for an existing install that has no saved rule data, so it can't be checked
- * - external: doesn't follow our naming - created some other way (the rule templates, another app...)
- */
-export type IRuleHealthStatus = 'ok' | 'staleDuplicate' | 'orphaned' | 'untracked' | 'external';
-export interface IRuleHealth {
-  status: IRuleHealthStatus;
-  installedAppId: Nullable<string>; // from the rule name - null for external rules
-  installedAppName: Nullable<string>; // display name of that install, when it still exists
-  currentRuleIds: string[]; // the install's current rule ids (for staleDuplicate: the copies that are kept)
 }
 
 export type IRuleComponentType = 'daylight' | 'nightlight' | 'transition' | 'idle';
@@ -89,7 +62,6 @@ export type IResponseSwitches = IDevice[];
 export type IResponseLocks = IDevice[];
 export type IResponseMotion = IDevice[];
 export type IResponseApps = IApp[];
-export type IResponseRules = IRule[];
 export interface IResponseLocation {
   locationId: string;
   rooms: IResponseRooms;
@@ -97,7 +69,6 @@ export interface IResponseLocation {
   switches: IResponseSwitches;
   locks: IResponseLocks;
   motion: IResponseMotion;
-  rules: IResponseRules;
   apps: IResponseApps;
 }
 

@@ -125,7 +125,7 @@ const readRuleAppsFromHaOperation = async (states: HassEntity[]): Promise<IApp[]
     };
     // displayName is the entity's name (falling back to the alias): a name set on the entity in HA overrides the alias
     const reEnableAt = Object.fromEntries(reEnables.filter(r => r.installedAppId === config.id).map(r => [r.ruleComponent, r.reEnableAt]));
-    return [{installedAppId: config.id, displayName: label(entity.entity_id), ruleSummary: ruleSummary, missingRuleIds: [], reEnableAt: reEnableAt}];
+    return [{installedAppId: config.id, displayName: label(entity.entity_id), ruleSummary: ruleSummary, reEnableAt: reEnableAt}];
   });
 };
 
