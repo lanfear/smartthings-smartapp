@@ -1,7 +1,7 @@
-import type {Command} from '@smartthings/core-sdk';
+import type {IDeviceCommand} from '../types/sharedContracts';
 
 export const executeDeviceCommand = async (deviceId: string, capability: string, command: string, component?: string, commandArgs?: (Record<string, unknown> | string | number)[]): Promise<Response> => {
-  const commandBody: Command = {
+  const commandBody: IDeviceCommand = {
     capability: capability,
     component: component ?? 'main',
     command: command,

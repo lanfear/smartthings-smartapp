@@ -29,7 +29,6 @@ These steps are intentionally different than may of the example SmartApp Communi
 ENV_TYPE=dev|prod
 STHOST=localhost # (empty for *)
 STPORT=SETLOCALPORTNUMBER
-API_TOKEN=SEENEXTSTEPPART2
 LOCALIPS=192.168.1.1/24,127.0.0.1,::ffff:127.0.0.1,::1 # (your local nets)
 REDIS_SERVER=LOCALREDISPORT # TODO: document redis setup
 HA_URL=http://HAHOST:8123 # Home Assistant base url

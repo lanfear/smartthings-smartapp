@@ -9,8 +9,7 @@ export type Nullable<T> = T | null;
 // same values as the SmartThings rules API's IntervalUnit
 export type IIntervalUnit = 'Second' | 'Minute' | 'Hour' | 'Day' | 'Week' | 'Month' | 'Year';
 
-// same shape as DeviceContext in '@smartthings/smartapp' - declared here so the client doesn't depend on that
-// server-only package; structurally identical, so the server's SmartApp values satisfy it as-is
+// a device in a rule summary (the shape SmartThings' SmartApp SDK used; the server builds it from HA entities)
 export interface DeviceContext {
   deviceId: string;
   name: string;
@@ -186,6 +185,15 @@ export interface IResponseActivity {
   // starting earlier is only partly covered
   recordingSince: Nullable<number>;
   devices: IActivityDevice[];
+}
+
+// a dashboard device command, in SmartThings' command shape (capability + command + arguments), which the server maps
+// onto a Home Assistant service: switch on/off, switchLevel setLevel [level, rate], lock lock/unlock
+export interface IDeviceCommand {
+  capability: string;
+  command: string;
+  component?: string;
+  arguments?: (Record<string, unknown> | string | number)[];
 }
 
 export type ISseEventType = 'switch' | 'lock' | 'motion' | 'rule';

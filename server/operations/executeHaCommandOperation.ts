@@ -1,14 +1,10 @@
-import type {Command} from '@smartthings/core-sdk';
 import {StatusCodes} from 'http-status-codes';
-import type {ISseEvent, ISseEventType, Nullable} from 'types/sharedContracts';
+import type {IDeviceCommand, ISseEvent, ISseEventType, Nullable} from 'types/sharedContracts';
 import ReturnResultError from '../exceptions/returnResultError';
 import {callHaRest} from '../provider/haClient';
+import {domainOf, switchDomains} from '../provider/haRegistry';
 import sse from '../provider/sse';
 import type {IHaState} from '../types/homeAssistant';
-
-const switchDomains = ['light', 'switch', 'fan'];
-
-const domainOf = (entityId: string): string => entityId.split('.')[0];
 
 interface IHaService {
   domain: string;
@@ -16,9 +12,9 @@ interface IHaService {
   data?: Record<string, unknown>;
 }
 
-// the dashboard still sends SmartThings commands (switch on/off, switchLevel setLevel [level, rate], lock lock/unlock):
+// the dashboard sends SmartThings-style commands (switch on/off, switchLevel setLevel [level, rate], lock lock/unlock):
 // map one onto the HA service that does the same to the entity
-const toHaService = (entityId: string, command: Command): IHaService => {
+const toHaService = (entityId: string, command: IDeviceCommand): IHaService => {
   const domain = domainOf(entityId);
   const unsupported = (): never => {
     throw new ReturnResultError(`[${command.capability}.${command.command}] isn't supported for [${entityId}]`, StatusCodes.BAD_REQUEST);
@@ -59,8 +55,8 @@ const callService = async (entityId: string, {domain, service, data}: IHaService
   {method: 'POST', body: JSON.stringify({...data, entity_id: entityId})}
 );
 
-/** run a dashboard device command (a SmartThings-shaped `Command`) on the HA entity `entityId` */
-export const executeDeviceCommandOnHa = async (entityId: string, command: Command): Promise<void> => {
+/** run a dashboard device command (`IDeviceCommand`) on the HA entity `entityId` */
+export const executeDeviceCommandOnHa = async (entityId: string, command: IDeviceCommand): Promise<void> => {
   sendChangedStates(entityId, await callService(entityId, toHaService(entityId, command)));
 };
 

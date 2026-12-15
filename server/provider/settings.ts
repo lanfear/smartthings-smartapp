@@ -4,14 +4,13 @@ interface ISettings {
   hostName: string;
   hostPort: number;
   redisServer: string;
-  apiToken: string;
   haUrl: string;
   haToken: string;
   measurementPollMinutes: number;
   measurementRetentionDays: number;
 }
 
-if (!process.env.API_TOKEN || !process.env.REDIS_SERVER || !process.env.HA_URL || !process.env.HA_TOKEN) {
+if (!process.env.REDIS_SERVER || !process.env.HA_URL || !process.env.HA_TOKEN) {
   throw new Error('One or more required environment variables are not set.');
 }
 
@@ -21,7 +20,6 @@ const settings: ISettings = {
   hostName: process.env.STHOST ?? 'localhost',
   hostPort: parseInt(process.env.STPORT ?? '3001', 10) || 3001, // eslint-disable-line @typescript-eslint/no-magic-numbers
   redisServer: process.env.REDIS_SERVER,
-  apiToken: process.env.API_TOKEN,
   // Home Assistant base url (eg. http://homeassistant.local:8123), without a trailing slash, and a long-lived access token
   haUrl: process.env.HA_URL.replace(/\/+$/, ''),
   haToken: process.env.HA_TOKEN,

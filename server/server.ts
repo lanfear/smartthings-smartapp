@@ -1,16 +1,15 @@
 import fs from 'fs';
 import path from 'path';
-// eslint-disable-next-line import/order
 import * as dotenv from 'dotenv';
 // .env files live in server/, one level up from the compiled server/build/server.js
 const serverDir = path.resolve(__dirname, '..');
 const envLocalPath = path.join(serverDir, '.env.local');
 dotenv.config({path: fs.existsSync(envLocalPath) ? envLocalPath : path.join(serverDir, '.env'), quiet: true});
-import type {Command} from '@smartthings/core-sdk';
+// eslint-disable-next-line import/order -- after dotenv.config, so modules reading process.env at load see server/.env
 import cors from 'cors';
 import express, {type Request} from 'express';
 import {StatusCodes} from 'http-status-codes';
-import type {IResponseLocations, IResponseMeasurements, IRuleComponentType} from 'types/sharedContracts';
+import type {IDeviceCommand, IResponseLocations, IResponseMeasurements, IRuleComponentType} from 'types/sharedContracts';
 import {isMeasurementType} from './constants/measurements';
 import ReturnResultError from './exceptions/returnResultError';
 import {localOnlyMiddleware} from './middlewares';
@@ -24,8 +23,8 @@ import {startMeasurementRecording} from './operations/recordMeasurementsOperatio
 import {cancelReEnableRuleTimers, reEnableRuleAfterDelay, restoreReEnableRuleTimers} from './operations/reEnableRuleAfterDelayOperation';
 import setHaAutomationEnabledOperation from './operations/setHaAutomationEnabledOperation';
 import {getHaConnection} from './provider/haClient';
+import {haStoreLocationId, readHaSnapshot} from './provider/haRegistry';
 import settings from './provider/settings';
-import getSmartThingsClient from './provider/smartThingsClient';
 import sse from './provider/sse';
 
 const server = express();
@@ -36,7 +35,9 @@ server.use(express.json());
 
 server.use('/', localOnlyMiddleware);
 server.get('/locations', async (req, res) => {
-  const locations: IResponseLocations = (await getSmartThingsClient().locations.list()).map(l => ({locationId: l.locationId, name: l.name}));
+  // Home Assistant is one location, named after its own location name
+  const {config} = await readHaSnapshot();
+  const locations: IResponseLocations = [{locationId: haStoreLocationId, name: config.location_name}];
   res.json(locations);
 });
 
@@ -101,9 +102,9 @@ server.post('/location/:id/scenes/:sceneId', async (req, res) => {
   res.send();
 });
 
-/* Execute a device command: a SmartThings-shaped command, run on the HA entity id `deviceId` */
+/* Execute a device command on the HA entity id `deviceId` */
 server.post('/device/:deviceId', async (req, res) => {
-  await executeDeviceCommandOnHa(req.params.deviceId, req.body as Command);
+  await executeDeviceCommandOnHa(req.params.deviceId, req.body as IDeviceCommand);
   res.send();
 });
 

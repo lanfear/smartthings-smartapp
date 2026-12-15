@@ -1,6 +1,6 @@
-import type {IMeasurementHistoryPoint, IMeasurementType, Nullable} from 'types/sharedContracts';
+import type {IMeasurementHistoryPoint, IMeasurementType} from 'types/sharedContracts';
 import {measurementTypes} from '../constants/measurements';
-import {callHaRest} from '../provider/haClient';
+import {readHaHistory} from '../provider/haHistory';
 import {haStoreLocationId, readHaSnapshot, type IHaSnapshot} from '../provider/haRegistry';
 import measurementStore from '../provider/measurementStore';
 import settings from '../provider/settings';
@@ -13,17 +13,6 @@ const msPerMinute = 60 * 1000;
 const hoursPerDay = 24;
 const msPerDay = hoursPerDay * 60 * msPerMinute;
 
-// one entity's states from /api/history/period with minimal_response: only the first carries the entity id
-interface IHaHistoryState {
-  entity_id?: string;
-  state: Nullable<string>; // HA's history has the odd state-less entry
-  last_changed: string;
-}
-
-/**
- * Store the latest report of every entity reporting a measurement (one read of HA for all of them), plus each device's
- * online/offline state whenever it has changed since the last poll. Everything goes under the HA store key.
- */
 export const recordCurrentMeasurements = async (snapshot: IHaSnapshot): Promise<void> => {
   // a device is online while any of its measurement entities is available
   const healthByDevice = new Map<string, {online: boolean; changedAt: number}>();
@@ -50,15 +39,9 @@ const backfillMeasurement = async (snapshot: IHaSnapshot, measurement: IMeasurem
   if (entities.length === 0) {
     return Infinity;
   }
-  const byEntityId = new Map(entities.map(e => [e.componentId, e]));
-  // without end_time HA returns only the day after `since`
-  const query = `filter_entity_id=${entities.map(e => e.componentId).join(',')}&end_time=${new Date().toISOString()}&minimal_response&no_attributes`;
-  const history = await callHaRest<IHaHistoryState[][]>(`/api/history/period/${since}?${query}`);
-  const oldestPerEntity = await Promise.all(history.map(async states => {
-    const entity = byEntityId.get(states[0]?.entity_id ?? '');
-    if (!entity) {
-      return Infinity;
-    }
+  const history = await readHaHistory(entities.map(e => e.componentId), Date.parse(since), Date.now());
+  const oldestPerEntity = await Promise.all(entities.map(async entity => {
+    const states = history.get(entity.componentId) ?? [];
     const points = states.flatMap((s): IMeasurementHistoryPoint[] => {
       const epoch = Date.parse(s.last_changed);
       const value = Number(s.state);
