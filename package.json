@@ -19,6 +19,7 @@
     "express": "^5.3.0",
     "express-ipfilter": "^1.4.0",
     "express-sse-ts": "^1.0.2",
+    "home-assistant-js-websocket": "^9.10.0",
     "http-status-codes": "^2.3.0",
     "json-diff-ts": "^4.10.4",
     "redis": "^6.3.0"
@@ -81,7 +82,7 @@
   },
   "scripts": {
     "prestart": "npm run kill",
-    "start":"concurrently -i --default-input-target 2 -n \"server|tunnel,server|build,server|host,client|build,client|host,all|lint\" -c blue,gray,cyan,magenta,green,yellow \"npm:server-tunnel\" \"npm:server-build:watch\" \"npm:server-host:watch\" \"npm:client-build:watch\" \"npm:client-host:watch\" \"npm:lint:watch\"",
+    "start": "concurrently -i --default-input-target 2 -n \"server|tunnel,server|build,server|host,client|build,client|host,all|lint\" -c blue,gray,cyan,magenta,green,yellow \"npm:server-tunnel\" \"npm:server-build:watch\" \"npm:server-host:watch\" \"npm:client-build:watch\" \"npm:client-host:watch\" \"npm:lint:watch\"",
     "build": "concurrently -n \"server|build,client|build\" -c red,magenta \"npm:server-build\" \"npm:client-build\"",
     "deploy": "node tools/deploy.mts",
     "lint": "concurrently -n \"tools|tsc,client|tsc,server|tsc,all|eslint\" -c gray,cyan,blue,yellow \"npm:tools-lint:tsc\" \"npm:client-lint:tsc\" \"npm:server-lint:tsc\" \"npm:lint:eslint\"",
@@ -89,7 +90,7 @@
     "lint:fix": "npm run lint:eslint -- --fix",
     "lint:watch": "npm-watch lint",
     "kill": "concurrently -n \"server|kill,client|kill\" -c cyan,green \"npm:server-kill\" \"npm:client-kill\"",
-    "kill-node-win":"taskkill -F -IM node.exe",
+    "kill-node-win": "taskkill -F -IM node.exe",
     "kill-node-linux": "killall .node.bin",
     "tools-lint:tsc": "tsc -p . --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/tools.tsbuildinfo",
     "client-start": "concurrently -n \"client|build,client|host\" -c magenta,green \"npm:client-build:watch\" \"npm:client-host:watch\"",

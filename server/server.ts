@@ -24,6 +24,7 @@ import listMeasurementReadingsFromApiOperation from './operations/listMeasuremen
 import manageRuleApplicationOperation from './operations/manageRuleApplicationOperation';
 import {startMeasurementRecording} from './operations/recordMeasurementsOperation';
 import {cancelReEnableRuleTimers, reEnableRuleAfterDelay, restoreReEnableRuleTimers} from './operations/reEnableRuleAfterDelayOperation';
+import {getHaConnection} from './provider/haClient';
 import reEnableStore from './provider/reEnableStore';
 import ruleStore from './provider/ruleStore';
 import sceneRoomStore from './provider/sceneRoomStore';
@@ -256,6 +257,13 @@ server.listen(settings.hostPort, settings.hostName, () => {
   // eslint-disable-next-line no-console
   console.log(`Server is up and running at http://${settings.hostName}:${settings.hostPort}`);
   startMeasurementRecording();
+  getHaConnection().then(c => {
+    // eslint-disable-next-line no-console
+    console.log(`Connected to Home Assistant ${c.haVersion} at ${settings.haUrl}`);
+  }).catch((e: unknown) => {
+    // eslint-disable-next-line no-console
+    console.error('Home Assistant connection failed', e);
+  });
   restoreReEnableRuleTimers().catch((e: unknown) => {
     // eslint-disable-next-line no-console
     console.error('Restoring pending timed re-enables failed', e);
