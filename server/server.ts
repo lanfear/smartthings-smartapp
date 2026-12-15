@@ -10,22 +10,21 @@ import type {Command, RuleRequest} from '@smartthings/core-sdk';
 import cors from 'cors';
 import express, {type Request} from 'express';
 import {StatusCodes} from 'http-status-codes';
-import type {IDevice, IResponseApps, IResponseLocation, IResponseLocations, IResponseMeasurements, IResponseRules, IRuleComponentType, ISseRuleEvent} from 'types/sharedContracts';
+import type {IResponseLocations, IResponseMeasurements, IRuleComponentType, ISseRuleEvent} from 'types/sharedContracts';
 import {isMeasurementType} from './constants/measurements';
 import ReturnResultError from './exceptions/returnResultError';
 import {generateRuleAppKey} from './factories/ruleFactory';
 import {localOnlyMiddleware} from './middlewares';
-import classifyRulesOperation from './operations/classifyRulesOperation';
 import deleteRuleOperation from './operations/deleteRuleOperation';
 import getWeatherOperation from './operations/getWeatherOperation';
 import listActivityOperation from './operations/listActivityOperation';
 import listMeasurementHistoryOperation from './operations/listMeasurementHistoryOperation';
 import listMeasurementReadingsFromApiOperation from './operations/listMeasurementReadingsFromApiOperation';
 import manageRuleApplicationOperation from './operations/manageRuleApplicationOperation';
+import readLocationFromHaOperation from './operations/readLocationFromHaOperation';
 import {startMeasurementRecording} from './operations/recordMeasurementsOperation';
 import {cancelReEnableRuleTimers, reEnableRuleAfterDelay, restoreReEnableRuleTimers} from './operations/reEnableRuleAfterDelayOperation';
 import {getHaConnection} from './provider/haClient';
-import reEnableStore from './provider/reEnableStore';
 import ruleStore from './provider/ruleStore';
 import sceneRoomStore from './provider/sceneRoomStore';
 import settings from './provider/settings';
@@ -64,60 +63,9 @@ server.get('/locations', async (req, res) => {
   res.json(locations);
 });
 
-// every device in the location with the capability, and its current value of the capability's attribute
-const listDevicesWithValue = async (locationId: string, capability: string, attribute: string): Promise<IDevice[]> => {
-  const client = getSmartThingsClient();
-  return await Promise.all((await client.devices.list({locationId: [locationId], capability: capability})).map(async d => {
-    const state = await client.devices.getCapabilityStatus(d.deviceId, 'main', capability);
-    return {deviceId: d.deviceId, label: d.label ?? d.name ?? d.deviceId, roomId: d.roomId, value: state[attribute].value as string};
-  }));
-};
-
+/* The location's rooms, devices, scenes and rule apps - from Home Assistant (see operations/readLocationFromHaOperation.ts) */
 server.get('/location/:id', async (req, res) => {
-  const client = getSmartThingsClient();
-  const rooms = (await client.rooms.list(req.params.id)).map(r => ({roomId: r.roomId!, name: r.name ?? ''}));
-  const sceneRoomMap = await sceneRoomStore.get(req.params.id);
-  const scenes = (await client.scenes.list({locationId: [req.params.id]})).map(s => ({sceneId: s.sceneId!, sceneName: s.sceneName ?? '', roomIds: sceneRoomMap[s.sceneId!] ?? []}));
-  const [switches, locks, motion] = await Promise.all([
-    listDevicesWithValue(req.params.id, 'switch', 'switch'),
-    listDevicesWithValue(req.params.id, 'lock', 'lock'),
-    listDevicesWithValue(req.params.id, 'motionSensor', 'motion')
-  ]);
-  const installedApps = await client.installedApps.list({locationId: [req.params.id]});
-  const storedRulesByApp = new Map(await Promise.all(installedApps.map(async a => [a.installedAppId, await ruleStore.get(a.installedAppId)] as const)));
-  const smartThingsRules = await client.rules.list(req.params.id);
-  // cross-reference rules against the installs, to spot stale duplicates / orphans (see IRuleHealthStatus)
-  const {healthByRuleId, missingRuleIdsByApp} = classifyRulesOperation(smartThingsRules, installedApps, storedRulesByApp);
-  // only installs with saved rule data are rule SmartApp installs - the control app and anything else is left out
-  const reEnables = await reEnableStore.list();
-  const apps: IResponseApps = installedApps.flatMap(a => {
-    const stored = storedRulesByApp.get(a.installedAppId);
-    const reEnableAt = Object.fromEntries(reEnables.filter(r => r.installedAppId === a.installedAppId).map(r => [r.ruleComponent, r.reEnableAt]));
-    return stored ? [{
-      installedAppId: a.installedAppId,
-      displayName: a.displayName ?? a.installedAppId,
-      ruleSummary: stored.newRuleSummary,
-      missingRuleIds: missingRuleIdsByApp.get(a.installedAppId) ?? [],
-      reEnableAt: reEnableAt
-    }] : [];
-  });
-  const rules: IResponseRules = smartThingsRules.map(r => {
-    const linkedInstalledApp = apps.find(a => a.ruleSummary.ruleIds.find(rid => rid === r.id));
-    return {id: r.id, name: r.name, ruleSummary: linkedInstalledApp?.ruleSummary, health: healthByRuleId.get(r.id)!};
-  });
-
-  const response: IResponseLocation = {
-    locationId: req.params.id,
-    rooms: rooms,
-    scenes: scenes,
-    switches: switches,
-    locks: locks,
-    motion: motion,
-    rules: rules,
-    apps: apps
-  };
-
-  res.json(response);
+  res.json(await readLocationFromHaOperation(req.params.id));
 });
 
 /* Current readings of a measurement (temperature | humidity | battery) from every device in the location that reports it */
