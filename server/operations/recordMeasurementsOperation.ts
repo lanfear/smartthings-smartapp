@@ -1,79 +1,110 @@
-import measurementSettings, {measurementTypes} from '../constants/measurements';
+import type {IMeasurementHistoryPoint, IMeasurementType} from 'types/sharedContracts';
+import {measurementTypes} from '../constants/measurements';
+import {callHaRest} from '../provider/haClient';
+import {haStoreLocationId, readHaSnapshot, type IHaSnapshot} from '../provider/haRegistry';
 import measurementStore from '../provider/measurementStore';
 import settings from '../provider/settings';
-import getSmartThingsClient from '../provider/smartThingsClient';
-import listMeasurementDevicesFromApiOperation from './listMeasurementDevicesFromApiOperation';
-import readMeasurementHistoryFromApiOperation from './readMeasurementHistoryFromApiOperation';
+import listMeasurementEntitiesFromHaOperation from './listMeasurementEntitiesFromHaOperation';
 import recordWeatherOperation from './recordWeatherOperation';
 
 /* eslint-disable no-console */
 
 const msPerMinute = 60 * 1000;
-const msPerHour = 60 * msPerMinute;
+const hoursPerDay = 24;
+const msPerDay = hoursPerDay * 60 * msPerMinute;
+
+// one entity's states from /api/history/period with minimal_response: only the first carries the entity id
+interface IHaHistoryState {
+  entity_id?: string;
+  state: string;
+  last_changed: string;
+}
 
 /**
- * Store the latest reported value of every measurement device in the location (one SmartThings call per measurement),
- * plus each device's online/offline state whenever it has changed since the last poll.
+ * Store the latest report of every entity reporting a measurement (one read of HA for all of them), plus each device's
+ * online/offline state whenever it has changed since the last poll. Everything goes under the HA store key.
  */
-export const recordCurrentMeasurements = async (locationId: string): Promise<void> => {
-  const healthByDevice = new Map<string, {state: string; changedAt: number}>();
+export const recordCurrentMeasurements = async (snapshot: IHaSnapshot): Promise<void> => {
+  // a device is online while any of its measurement entities is available
+  const healthByDevice = new Map<string, {online: boolean; changedAt: number}>();
   for (const measurement of measurementTypes) {
-    const deviceComponents = await listMeasurementDevicesFromApiOperation(locationId, measurement);
-    await Promise.all(deviceComponents.map(async ({device, component, state}) => {
-      const epoch = state?.timestamp ? Date.parse(state.timestamp) : NaN;
-      if (typeof state?.value === 'number' && Number.isFinite(epoch)) {
-        await measurementStore.addPoints(locationId, measurement, device.deviceId, component.id, [{epoch: epoch, value: state.value}]);
+    const entities = await listMeasurementEntitiesFromHaOperation(measurement, snapshot);
+    await Promise.all(entities.map(async ({deviceId, componentId, value, reportedAt}) => {
+      if (value !== null && reportedAt !== null) {
+        await measurementStore.addPoints(haStoreLocationId, measurement, deviceId, componentId, [{epoch: reportedAt, value: value}]);
       }
     }));
-    // a device can report several measurements/components - its health only needs recording once per poll
-    deviceComponents.forEach(({device, healthState, healthUpdatedAt}) => {
-      if (healthState) {
-        const changedAt = healthUpdatedAt ? Date.parse(healthUpdatedAt) : NaN;
-        healthByDevice.set(device.deviceId, {state: healthState, changedAt: Number.isFinite(changedAt) ? changedAt : Date.now()});
-      }
+    entities.forEach(({deviceId, available, changedAt}) => {
+      const health = healthByDevice.get(deviceId);
+      healthByDevice.set(deviceId, {online: available || !!health?.online, changedAt: Math.max(changedAt, health?.changedAt ?? 0)});
     });
   }
-  await Promise.all([...healthByDevice].map(async ([deviceId, {state, changedAt}]) => {
-    await measurementStore.recordHealth(locationId, deviceId, state, changedAt);
+  await Promise.all([...healthByDevice].map(async ([deviceId, {online, changedAt}]) => {
+    await measurementStore.recordHealth(haStoreLocationId, deviceId, online ? 'ONLINE' : 'OFFLINE', changedAt);
   }));
 };
 
-/** one-time seed of recorded history from the SmartThings history API (capped, see constants/measurements.ts) */
-export const backfillMeasurements = async (locationId: string): Promise<void> => {
-  const since = Date.now() - (measurementSettings.backfill.hours * msPerHour);
-  const history = await readMeasurementHistoryFromApiOperation(locationId, since, measurementSettings.backfill.maxPages);
-  await Promise.all(history.series.map(async s => {
-    await measurementStore.addPoints(locationId, s.measurement, s.deviceId, s.componentId, s.points);
+// seed one measurement's sensors from HA's history since `since` (ISO), returning the oldest point's epoch (Infinity if none)
+const backfillMeasurement = async (snapshot: IHaSnapshot, measurement: IMeasurementType, since: string): Promise<number> => {
+  const entities = (await listMeasurementEntitiesFromHaOperation(measurement, snapshot)).filter(e => e.componentId.startsWith('sensor.'));
+  if (entities.length === 0) {
+    return Infinity;
+  }
+  const byEntityId = new Map(entities.map(e => [e.componentId, e]));
+  // without end_time HA returns only the day after `since`
+  const query = `filter_entity_id=${entities.map(e => e.componentId).join(',')}&end_time=${new Date().toISOString()}&minimal_response&no_attributes`;
+  const history = await callHaRest<IHaHistoryState[][]>(`/api/history/period/${since}?${query}`);
+  const oldestPerEntity = await Promise.all(history.map(async states => {
+    const entity = byEntityId.get(states[0]?.entity_id ?? '');
+    if (!entity) {
+      return Infinity;
+    }
+    const points = states.flatMap((s): IMeasurementHistoryPoint[] => {
+      const epoch = Date.parse(s.last_changed);
+      const value = Number(s.state);
+      return s.state.trim() && Number.isFinite(epoch) && Number.isFinite(value) ? [{epoch, value}] : [];
+    });
+    await measurementStore.addPoints(haStoreLocationId, measurement, entity.deviceId, entity.componentId, points);
+    return Math.min(...points.map(p => p.epoch));
   }));
-  const oldest = Math.min(...history.series.flatMap(s => s.points.map(p => p.epoch)));
-  console.info('Backfilled measurement history for location [', locationId, '] back to [', Number.isFinite(oldest) ? new Date(oldest).toISOString() : 'no events', '] truncated [', history.truncated, ']');
+  return Math.min(...oldestPerEntity);
+};
+
+/**
+ * One-time seed of recorded history from HA's own recorder, as far back as the retention window (HA only has what its
+ * recorder keeps, 10 days by default). Sensor states only: setpoints are climate attributes, which HA's history API
+ * would return in full for every change, so they start with live recording.
+ */
+export const backfillMeasurements = async (snapshot: IHaSnapshot): Promise<void> => {
+  const since = new Date(Date.now() - (settings.measurementRetentionDays * msPerDay)).toISOString();
+  const oldest = Math.min(...await Promise.all(measurementTypes.map(async m => await backfillMeasurement(snapshot, m, since))));
+  console.info('Backfilled measurement history from Home Assistant back to [', Number.isFinite(oldest) ? new Date(oldest).toISOString() : 'no history', ']');
 };
 
 let recording = false;
 
-const recordAllLocations = async (): Promise<void> => {
+const recordFromHa = async (): Promise<void> => {
   if (recording) {
     return; // previous run (e.g. a slow backfill) is still going
   }
   recording = true;
   try {
-    for (const {locationId} of await getSmartThingsClient().locations.list()) {
-      if (!await measurementStore.isBackfilled(locationId)) {
-        try {
-          await backfillMeasurements(locationId);
-          await measurementStore.markBackfilled(locationId);
-        } catch (e) {
-          // not fatal - recording still works without it, and we'll try the backfill again next run
-          console.warn('Measurement history backfill for location [', locationId, '] failed, will retry', e);
-        }
-      }
-      await recordCurrentMeasurements(locationId);
+    const snapshot = await readHaSnapshot();
+    if (!await measurementStore.isBackfilled(haStoreLocationId)) {
       try {
-        await recordWeatherOperation(locationId);
+        await backfillMeasurements(snapshot);
+        await measurementStore.markBackfilled(haStoreLocationId);
       } catch (e) {
-        // separate from the sensors so a weather service hiccup never costs a round of sensor readings
-        console.warn('Recording weather for location [', locationId, '] failed, will retry next interval', e);
+        // not fatal - recording still works without it, and we'll try the backfill again next run
+        console.warn('Measurement history backfill from Home Assistant failed, will retry', e);
       }
+    }
+    await recordCurrentMeasurements(snapshot);
+    try {
+      await recordWeatherOperation(snapshot);
+    } catch (e) {
+      // separate from the sensors so a weather hiccup never costs a round of sensor readings
+      console.warn('Recording weather failed, will retry next interval', e);
     }
   } catch (e) {
     console.warn('Recording measurements failed, will retry next interval', e);
@@ -82,15 +113,15 @@ const recordAllLocations = async (): Promise<void> => {
   }
 };
 
-/** start recording measurement readings (temperature/humidity/battery) and outdoor weather for every location every MEASUREMENT_POLL_MINUTES minutes */
+/** start recording measurement readings and outdoor weather from Home Assistant every MEASUREMENT_POLL_MINUTES minutes */
 export const startMeasurementRecording = (): void => {
   if (settings.measurementPollMinutes <= 0) {
     console.info('Measurement recording disabled (MEASUREMENT_POLL_MINUTES is 0)');
     return;
   }
   console.info('Recording measurements every [', settings.measurementPollMinutes, '] minutes, keeping [', settings.measurementRetentionDays, '] days');
-  void recordAllLocations();
+  void recordFromHa();
   setInterval(() => {
-    void recordAllLocations();
+    void recordFromHa();
   }, settings.measurementPollMinutes * msPerMinute);
 };

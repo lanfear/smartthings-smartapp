@@ -1,0 +1,62 @@
+import type {HassConfig, HassEntity} from 'home-assistant-js-websocket';
+import type {IHaArea, IHaDevice, IHaEntityEntry} from 'types/homeAssistant';
+import type {Nullable} from 'types/sharedContracts';
+import {callHaWs} from './haClient';
+
+// areas left off the dashboard, with every entity in them (compared case-insensitively)
+const hiddenAreaNames = ['invisible'];
+
+// redis key that history recorded from Home Assistant is stored under, in place of a SmartThings location id. it keeps
+// HA series apart from the SmartThings ones the live server still records into the shared redis
+export const haStoreLocationId = 'homeassistant';
+
+export interface IHaSnapshot {
+  config: HassConfig;
+  shownAreas: IHaArea[];
+  states: HassEntity[];
+  // the entity's HA device, else null (template sensors and the like have none)
+  deviceIdOf: (entityId: string) => Nullable<string>;
+  // the entity's area (its own, else its device's) when that area is shown, else null
+  areaOf: (entityId: string) => Nullable<string>;
+  // whether the entity belongs on the dashboard: in the registry, not disabled or hidden, not in a hidden area, and not
+  // a config/diagnostic entity unless allowCategorized (battery levels are diagnostic entities)
+  isListed: (entityId: string, allowCategorized?: boolean) => boolean;
+  label: (state: HassEntity) => string;
+}
+
+/** the registries and every entity's state, read together, with the dashboard's visibility rules over them */
+export const readHaSnapshot = async (): Promise<IHaSnapshot> => {
+  const [config, areas, devices, entries, states] = await Promise.all([
+    callHaWs<HassConfig>({type: 'get_config'}),
+    callHaWs<IHaArea[]>({type: 'config/area_registry/list'}),
+    callHaWs<IHaDevice[]>({type: 'config/device_registry/list'}),
+    callHaWs<IHaEntityEntry[]>({type: 'config/entity_registry/list'}),
+    callHaWs<HassEntity[]>({type: 'get_states'})
+  ]);
+  const shownAreas = areas.filter(a => !hiddenAreaNames.includes(a.name.toLowerCase()));
+  const shownAreaIds = new Set(shownAreas.map(a => a.area_id));
+  const deviceAreaById = new Map(devices.map(d => [d.id, d.area_id]));
+  const entryById = new Map(entries.map(e => [e.entity_id, e]));
+  const rawAreaOf = (entry: IHaEntityEntry): Nullable<string> => entry.area_id ?? (entry.device_id ? deviceAreaById.get(entry.device_id) ?? null : null);
+
+  return {
+    config: config,
+    shownAreas: shownAreas,
+    states: states,
+    deviceIdOf: entityId => entryById.get(entityId)?.device_id ?? null,
+    areaOf: entityId => {
+      const entry = entryById.get(entityId);
+      const areaId = entry ? rawAreaOf(entry) : null;
+      return areaId && shownAreaIds.has(areaId) ? areaId : null;
+    },
+    isListed: (entityId, allowCategorized = false) => {
+      const entry = entryById.get(entityId);
+      const areaId = entry ? rawAreaOf(entry) : null;
+      return !!entry && !entry.disabled_by && !entry.hidden_by && (allowCategorized || !entry.entity_category) && (!areaId || shownAreaIds.has(areaId));
+    },
+    label: s => {
+      const entry = entryById.get(s.entity_id);
+      return s.attributes.friendly_name ?? entry?.name ?? entry?.original_name ?? s.entity_id;
+    }
+  };
+};

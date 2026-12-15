@@ -18,8 +18,8 @@ import {localOnlyMiddleware} from './middlewares';
 import deleteRuleOperation from './operations/deleteRuleOperation';
 import getWeatherOperation from './operations/getWeatherOperation';
 import listActivityOperation from './operations/listActivityOperation';
+import {listMeasurementReadingsFromHaOperation} from './operations/listMeasurementEntitiesFromHaOperation';
 import listMeasurementHistoryOperation from './operations/listMeasurementHistoryOperation';
-import listMeasurementReadingsFromApiOperation from './operations/listMeasurementReadingsFromApiOperation';
 import manageRuleApplicationOperation from './operations/manageRuleApplicationOperation';
 import readLocationFromHaOperation from './operations/readLocationFromHaOperation';
 import {startMeasurementRecording} from './operations/recordMeasurementsOperation';
@@ -78,7 +78,7 @@ server.get('/location/:id/measurements/:measurement', async (req, res) => {
   const response: IResponseMeasurements = {
     locationId: id,
     measurement: measurement,
-    readings: await listMeasurementReadingsFromApiOperation(id, measurement)
+    readings: await listMeasurementReadingsFromHaOperation(measurement)
   };
   res.json(response);
 });

@@ -1,27 +1,24 @@
-import {readCelsius, readKmh, readNumber, readString} from '../factories/weatherFactory';
+import {haStoreLocationId, type IHaSnapshot} from '../provider/haRegistry';
 import weatherStore, {type IWeatherField} from '../provider/weatherStore';
-import readWeatherFromApiOperation from './readWeatherFromApiOperation';
+import readWeatherFromHaOperation from './readWeatherFromHaOperation';
 
 /**
- * Store the location's current outdoor readings (the weather service has no history of its own). Called on every
- * measurement poll (see recordMeasurementsOperation.ts); readings are stamped with the vendor's update time, so polls
+ * Store the current outdoor readings from Home Assistant's weather entity, under the HA store key. Called on every
+ * measurement poll (see recordMeasurementsOperation.ts); readings are stamped with the entity's last update, so polls
  * between updates don't add duplicate points.
  */
-const recordWeatherOperation = async (locationId: string): Promise<void> => {
-  const {weather, airQuality} = await readWeatherFromApiOperation(locationId);
-  const updatedAt = Date.parse(readString(weather?.lastUpdateTime) ?? '');
-  if (!weather || !Number.isFinite(updatedAt)) {
+const recordWeatherOperation = async (snapshot: IHaSnapshot): Promise<void> => {
+  const weather = await readWeatherFromHaOperation(snapshot);
+  if (!weather || !Number.isFinite(weather.updatedAt)) {
     return;
   }
-  const values: Record<IWeatherField, ReturnType<typeof readNumber>> = {
-    temperature: readCelsius(weather.temperature),
-    feelsLike: readCelsius(weather.temperatureFeelsLike),
-    humidity: readNumber(weather.relativeHumidity),
-    windSpeed: readKmh(weather.windSpeed),
-    uvIndex: readNumber(weather.uvIndex),
-    airQualityIndex: readNumber(airQuality?.airQualityIndex)
+  const values: Partial<Record<IWeatherField, number | null>> = {
+    temperature: weather.temperature,
+    humidity: weather.humidity,
+    windSpeed: weather.windSpeed,
+    uvIndex: weather.uvIndex
   };
-  await weatherStore.addReadings(locationId, updatedAt, Object.fromEntries(Object.entries(values).filter(([, v]) => v !== null)));
+  await weatherStore.addReadings(haStoreLocationId, weather.updatedAt, Object.fromEntries(Object.entries(values).filter(([, v]) => v !== null)));
 };
 
 export default recordWeatherOperation;
