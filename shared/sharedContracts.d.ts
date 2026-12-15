@@ -1,9 +1,13 @@
 // request/response contracts shared by server/ and client/ - the single source for both. each side re-exports this
 // file from its own types/sharedContracts.d.ts, so imports there keep working. types only: it's never loaded at
-// runtime (every import of it is `import type`, erased by tsc/esbuild), so it must not contain values
-import type {Device, InstalledApp, IntervalUnit, Room, Rule, SceneSummary} from '@smartthings/core-sdk';
+// runtime (every import of it is `import type`, erased by tsc/esbuild), so it must not contain values.
+// the shapes are our own, holding only what the dashboard reads - not SmartThings SDK types - so the server can build
+// them from any backend (SmartThings today, Home Assistant next)
 
 export type Nullable<T> = T | null;
+
+// same values as the SmartThings rules API's IntervalUnit
+export type IIntervalUnit = 'Second' | 'Minute' | 'Hour' | 'Day' | 'Week' | 'Month' | 'Year';
 
 // same shape as DeviceContext in '@smartthings/smartapp' - declared here so the client doesn't depend on that
 // server-only package; structurally identical, so the server's SmartApp values satisfy it as-is
@@ -14,28 +18,49 @@ export interface DeviceContext {
   componentId: string;
 }
 
-export type IRoom = Room;
-// roomIds is not part of the SmartThings scenes API (it has no concept of rooms) - we maintain our own
-// scene-to-room association (see server/provider/sceneRoomStore.ts) and merge it in here
-export type IScene = (SceneSummary & {roomIds: string[]});
-export type IDevice = (Device & {value: string});
-export type IApp = (InstalledApp & {
+export interface ILocation {
+  locationId: string;
+  name: string;
+}
+
+export interface IRoom {
+  roomId: string;
+  name: string;
+}
+
+export interface IScene {
+  sceneId: string;
+  sceneName: string;
+  // SmartThings scenes have no rooms - we maintain our own scene-to-room association (see
+  // server/provider/sceneRoomStore.ts) and merge it in here
+  roomIds: string[];
+}
+
+// a switch, lock or motion sensor and its current value of that capability
+export interface IDevice {
+  deviceId: string;
+  label: string;
+  roomId?: string; // unset when the device isn't in a room
+  value: string; // switch: 'on' | 'off', lock: 'locked' | 'unlocked', motion: 'active' | 'inactive'
+}
+
+// one install of the rule SmartApp - one room's set of rules
+export interface IApp {
+  installedAppId: string;
+  displayName: string;
   ruleSummary: IRuleSummary;
   // rule ids this install's saved rule data says it owns that no longer exist in SmartThings
   missingRuleIds: string[];
   // epoch ms when each pending timed pause from the dashboard ends, by rule component ('all' = the whole install)
   reEnableAt: Partial<Record<IRuleComponentType | 'all', number>>;
-});
-export type IRule = (Rule & {
-  executionLocation?: string;
-  ownerType?: string;
-  ownerId?: string;
-  creator?: string;
-  dateCreated?: Date;
-  dateUpdated?: Date;
+}
+
+export interface IRule {
+  id: string;
+  name: string;
   ruleSummary?: IRuleSummary; // undefined for rules not created by one of our rule SmartApp installs
   health: IRuleHealth;
-});
+}
 
 /**
  * How a rule relates to the rule SmartApp installs, judged from its name (`app-<installedAppId>-rule` /
@@ -57,6 +82,7 @@ export interface IRuleHealth {
 
 export type IRuleComponentType = 'daylight' | 'nightlight' | 'transition' | 'idle';
 
+export type IResponseLocations = ILocation[];
 export type IResponseRooms = IRoom[];
 export type IResponseScenes = IScene[];
 export type IResponseSwitches = IDevice[];
@@ -220,7 +246,7 @@ export interface IRuleSummary {
   nightDimmableSwitchLevels: IRuleSwitchLevelInfo[];
   motionSensors: DeviceContext[];
   motionIdleTimeout: number;
-  motionIdleTimeoutUnit: IntervalUnit;
+  motionIdleTimeoutUnit: IIntervalUnit;
   motionDurationDelay: number;
   dayStartTime: string;
   dayNightTime: string;

@@ -30,7 +30,7 @@ const RoomChipRow = styled.div`
 
 // rooms are named 'Floor - Room' throughout this app (see Room.tsx) - keep the chip label just the room part
 const getRoomDisplayName = (room: IRoom): string => {
-  const roomParts = room.name!.split(' - ');
+  const roomParts = room.name.split(' - ');
   return roomParts.length > 1 ? roomParts[1] : roomParts[0];
 };
 
@@ -70,7 +70,7 @@ const DashboardScenes: React.FC = () => {
       </DashboardSubTitle>
       <DashboardCardGrid>
         {deviceData.scenes.map(s => (
-          <DashboardCard key={`scene-${s.sceneId!}`}>
+          <DashboardCard key={`scene-${s.sceneId}`}>
             <DashboardCardTitle>
               {s.sceneName}
             </DashboardCardTitle>
@@ -83,44 +83,20 @@ const DashboardScenes: React.FC = () => {
                   {s.sceneId}
                 </DashboardCardFieldValue>
               </DashboardCardField>
-              <DashboardCardField>
-                <DashboardCardFieldLabel>
-                  {t('dashboard.scene.header.createdBy')}
-                </DashboardCardFieldLabel>
-                <DashboardCardFieldValue>
-                  {s.createdBy}
-                </DashboardCardFieldValue>
-              </DashboardCardField>
-              <DashboardCardField>
-                <DashboardCardFieldLabel>
-                  {t('dashboard.scene.header.createdDate')}
-                </DashboardCardFieldLabel>
-                <DashboardCardFieldValue>
-                  {s.createdDate?.toString()}
-                </DashboardCardFieldValue>
-              </DashboardCardField>
-              <DashboardCardField>
-                <DashboardCardFieldLabel>
-                  {t('dashboard.scene.header.lastExecutedDate')}
-                </DashboardCardFieldLabel>
-                <DashboardCardFieldValue>
-                  {s.lastExecutedDate?.toString()}
-                </DashboardCardFieldValue>
-              </DashboardCardField>
               <DashboardCardFieldLabel>
                 {t('dashboard.scene.header.rooms')}
               </DashboardCardFieldLabel>
               <RoomChipRow>
                 {deviceData.rooms.map(r => {
                   const currentRoomIds = getSceneRoomIds(s);
-                  const selected = currentRoomIds.includes(r.roomId!);
+                  const selected = currentRoomIds.includes(r.roomId);
                   return (
                     <DashboardChipToggle
-                      key={`scene-room-${s.sceneId!}-${r.roomId!}`}
+                      key={`scene-room-${s.sceneId}-${r.roomId}`}
                       selected={selected}
                       rgb={global.palette.control.rgb.scene}
                       onClick={() => {
-                        void handleToggleSceneRoom(s.sceneId!, r.roomId!, currentRoomIds);
+                        void handleToggleSceneRoom(s.sceneId, r.roomId, currentRoomIds);
                       }}
                     >
                       {getRoomDisplayName(r)}
@@ -134,7 +110,7 @@ const DashboardScenes: React.FC = () => {
                 rgb={global.palette.control.rgb.scene}
                 disabled={executingSceneId === s.sceneId}
                 onClick={() => {
-                  void handleExecuteScene(s.sceneId!);
+                  void handleExecuteScene(s.sceneId);
                 }}
               >
                 {executingSceneId === s.sceneId ? t('dashboard.scene.action.executing') : `▶ ${t('dashboard.scene.action.execute')}`}

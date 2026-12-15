@@ -3,8 +3,9 @@ import {useTranslation} from 'react-i18next';
 import {Link, useLocation, useNavigate} from 'react-router-dom';
 import global from '../constants/global';
 import {measurementGroups} from '../factories/measurementFactory';
-import getLocations, {type IResponseLocations} from '../operations/getLocations';
+import getLocations from '../operations/getLocations';
 import {setLocation, useLocationContextStore} from '../store/LocationContextStore';
+import type {IResponseLocations} from '../types/sharedContracts';
 import DropdownButton, {DropdownOption} from './DropdownButton';
 import NavHoverMenu from './NavHoverMenu';
 

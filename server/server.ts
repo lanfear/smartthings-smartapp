@@ -6,11 +6,11 @@ import * as dotenv from 'dotenv';
 const serverDir = path.resolve(__dirname, '..');
 const envLocalPath = path.join(serverDir, '.env.local');
 dotenv.config({path: fs.existsSync(envLocalPath) ? envLocalPath : path.join(serverDir, '.env'), quiet: true});
-import type {Device, Command, RuleRequest} from '@smartthings/core-sdk';
+import type {Command, RuleRequest} from '@smartthings/core-sdk';
 import cors from 'cors';
 import express, {type Request} from 'express';
 import {StatusCodes} from 'http-status-codes';
-import type {IResponseApps, IResponseLocation, IResponseMeasurements, IRule, IRuleComponentType, ISseRuleEvent} from 'types/sharedContracts';
+import type {IDevice, IResponseApps, IResponseLocation, IResponseLocations, IResponseMeasurements, IResponseRules, IRuleComponentType, ISseRuleEvent} from 'types/sharedContracts';
 import {isMeasurementType} from './constants/measurements';
 import ReturnResultError from './exceptions/returnResultError';
 import {generateRuleAppKey} from './factories/ruleFactory';
@@ -59,29 +59,29 @@ server.get('/app', async (_, res) => {
 });
 
 server.get('/locations', async (req, res) => {
-  res.json(await getSmartThingsClient().locations.list());
+  const locations: IResponseLocations = (await getSmartThingsClient().locations.list()).map(l => ({locationId: l.locationId, name: l.name}));
+  res.json(locations);
 });
+
+// every device in the location with the capability, and its current value of the capability's attribute
+const listDevicesWithValue = async (locationId: string, capability: string, attribute: string): Promise<IDevice[]> => {
+  const client = getSmartThingsClient();
+  return await Promise.all((await client.devices.list({locationId: [locationId], capability: capability})).map(async d => {
+    const state = await client.devices.getCapabilityStatus(d.deviceId, 'main', capability);
+    return {deviceId: d.deviceId, label: d.label ?? d.name ?? d.deviceId, roomId: d.roomId, value: state[attribute].value as string};
+  }));
+};
 
 server.get('/location/:id', async (req, res) => {
   const client = getSmartThingsClient();
-  const rooms = await client.rooms.list(req.params.id);
+  const rooms = (await client.rooms.list(req.params.id)).map(r => ({roomId: r.roomId!, name: r.name ?? ''}));
   const sceneRoomMap = await sceneRoomStore.get(req.params.id);
-  const scenes = (await client.scenes.list({locationId: [req.params.id]})).map(s => ({...s, roomIds: sceneRoomMap[s.sceneId!] ?? []}));
-  const switches = await Promise.all((await client.devices.list({locationId: [req.params.id], capability: 'switch'})).map(async it => {
-    const state = await client.devices.getCapabilityStatus(it.deviceId, 'main', 'switch');
-    (it as DeviceState).value = state.switch.value as string;
-    return it as DeviceState;
-  }));
-  const locks = await Promise.all((await client.devices.list({locationId: [req.params.id], capability: 'lock'})).map(async it => {
-    const state = await client.devices.getCapabilityStatus(it.deviceId, 'main', 'lock');
-    (it as DeviceState).value = state.lock.value as string;
-    return it as DeviceState;
-  }));
-  const motion = await Promise.all((await client.devices.list({locationId: [req.params.id], capability: 'motionSensor'})).map(async it => {
-    const state = await client.devices.getCapabilityStatus(it.deviceId, 'main', 'motionSensor');
-    (it as DeviceState).value = state.motion.value as string;
-    return it as DeviceState;
-  }));
+  const scenes = (await client.scenes.list({locationId: [req.params.id]})).map(s => ({sceneId: s.sceneId!, sceneName: s.sceneName ?? '', roomIds: sceneRoomMap[s.sceneId!] ?? []}));
+  const [switches, locks, motion] = await Promise.all([
+    listDevicesWithValue(req.params.id, 'switch', 'switch'),
+    listDevicesWithValue(req.params.id, 'lock', 'lock'),
+    listDevicesWithValue(req.params.id, 'motionSensor', 'motion')
+  ]);
   const installedApps = await client.installedApps.list({locationId: [req.params.id]});
   const storedRulesByApp = new Map(await Promise.all(installedApps.map(async a => [a.installedAppId, await ruleStore.get(a.installedAppId)] as const)));
   const smartThingsRules = await client.rules.list(req.params.id);
@@ -92,11 +92,17 @@ server.get('/location/:id', async (req, res) => {
   const apps: IResponseApps = installedApps.flatMap(a => {
     const stored = storedRulesByApp.get(a.installedAppId);
     const reEnableAt = Object.fromEntries(reEnables.filter(r => r.installedAppId === a.installedAppId).map(r => [r.ruleComponent, r.reEnableAt]));
-    return stored ? [{...a, ruleSummary: stored.newRuleSummary, missingRuleIds: missingRuleIdsByApp.get(a.installedAppId) ?? [], reEnableAt: reEnableAt}] : [];
+    return stored ? [{
+      installedAppId: a.installedAppId,
+      displayName: a.displayName ?? a.installedAppId,
+      ruleSummary: stored.newRuleSummary,
+      missingRuleIds: missingRuleIdsByApp.get(a.installedAppId) ?? [],
+      reEnableAt: reEnableAt
+    }] : [];
   });
-  const rules = smartThingsRules.map(r => {
+  const rules: IResponseRules = smartThingsRules.map(r => {
     const linkedInstalledApp = apps.find(a => a.ruleSummary.ruleIds.find(rid => rid === r.id));
-    return {...r, dateCreated: new Date(r.dateCreated), dateUpdated: new Date(r.dateUpdated), ruleSummary: linkedInstalledApp?.ruleSummary, health: healthByRuleId.get(r.id)} as IRule;
+    return {id: r.id, name: r.name, ruleSummary: linkedInstalledApp?.ruleSummary, health: healthByRuleId.get(r.id)!};
   });
 
   const response: IResponseLocation = {
@@ -255,7 +261,5 @@ server.listen(settings.hostPort, settings.hostName, () => {
     console.error('Restoring pending timed re-enables failed', e);
   });
 });
-
-export type DeviceState = Device & {value: string};
 
 export default server;
