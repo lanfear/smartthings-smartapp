@@ -73,12 +73,13 @@ const backfillMeasurement = async (snapshot: IHaSnapshot, measurement: IMeasurem
 /**
  * One-time seed of recorded history from HA's own recorder, as far back as the retention window (HA only has what its
  * recorder keeps, 10 days by default). Sensor states only: setpoints are climate attributes, which HA's history API
- * would return in full for every change, so they start with live recording.
+ * would return in full for every change, so they start with live recording. Returns whether it found any history.
  */
-export const backfillMeasurements = async (snapshot: IHaSnapshot): Promise<void> => {
+export const backfillMeasurements = async (snapshot: IHaSnapshot): Promise<boolean> => {
   const since = new Date(Date.now() - (settings.measurementRetentionDays * msPerDay)).toISOString();
   const oldest = Math.min(...await Promise.all(measurementTypes.map(async m => await backfillMeasurement(snapshot, m, since))));
   console.info('Backfilled measurement history from Home Assistant back to [', Number.isFinite(oldest) ? new Date(oldest).toISOString() : 'no history', ']');
+  return Number.isFinite(oldest);
 };
 
 let recording = false;
@@ -92,8 +93,10 @@ const recordFromHa = async (): Promise<void> => {
     const snapshot = await readHaSnapshot();
     if (!await measurementStore.isBackfilled(haStoreLocationId)) {
       try {
-        await backfillMeasurements(snapshot);
-        await measurementStore.markBackfilled(haStoreLocationId);
+        // HA always has some history for a working sensor - finding none means something went wrong, so try again next run
+        if (await backfillMeasurements(snapshot)) {
+          await measurementStore.markBackfilled(haStoreLocationId);
+        }
       } catch (e) {
         // not fatal - recording still works without it, and we'll try the backfill again next run
         console.warn('Measurement history backfill from Home Assistant failed, will retry', e);
