@@ -7,7 +7,7 @@ import type {IActiveControl} from '../types/interfaces';
 import type {IDevice, Nullable} from '../types/sharedContracts';
 
 const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, isLocked, isLinkedActive, isLockedActive}) => {
-  const [collected, drag] = useDrag(() => (createDragConfig(IDragAndDropType.Device, device.deviceId, device.label!)));
+  const [collected, drag] = useDrag(() => (createDragConfig(IDragAndDropType.Device, device.deviceId, device.label)));
 
   return deviceType === 'Switch' ? (
     <ControlContainer
@@ -16,9 +16,9 @@ const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, is
       }}
       {...collected}
       rgb={device.value === 'on' ? isLocked ? `${global.palette.control.rgb.locked}` : `${global.palette.control.rgb.switch}` : `${global.palette.control.rgb.inactive}`}
-      onMouseEnter={() => setActiveDevice({name: device.label! || device.deviceId, id: device.deviceId})}
+      onMouseEnter={() => setActiveDevice({name: device.label || device.deviceId, id: device.deviceId})}
       onMouseLeave={() => setActiveDevice(null)}
-      onTouchStart={() => setActiveDevice({name: device.label! || device.deviceId, id: device.deviceId})}
+      onTouchStart={() => setActiveDevice({name: device.label || device.deviceId, id: device.deviceId})}
       onTouchEnd={() => setActiveDevice(null)}
       isLinkedActive={isLinkedActive}
       isLockedActive={isLockedActive}
@@ -45,9 +45,9 @@ const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, is
       }}
       {...collected}
       rgb={`${global.palette.control.rgb.inactive}`}
-      onMouseEnter={() => setActiveDevice({name: device.label! || device.deviceId, id: device.deviceId})}
+      onMouseEnter={() => setActiveDevice({name: device.label || device.deviceId, id: device.deviceId})}
       onMouseLeave={() => setActiveDevice(null)}
-      onTouchStart={() => setActiveDevice({name: device.label! || device.deviceId, id: device.deviceId})}
+      onTouchStart={() => setActiveDevice({name: device.label || device.deviceId, id: device.deviceId})}
       onTouchEnd={() => setActiveDevice(null)}
     >
       {/* <span>{t('dashboard.lock.header.deviceId')}: {device.deviceId}</span> */}
@@ -67,9 +67,9 @@ const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, is
       }}
       {...collected}
       rgb={device.value === 'active' ? `${global.palette.control.rgb.motion}` : `${global.palette.control.rgb.inactive}`}
-      onMouseEnter={() => setActiveDevice({name: device.label! || device.deviceId, id: device.deviceId})}
+      onMouseEnter={() => setActiveDevice({name: device.label || device.deviceId, id: device.deviceId})}
       onMouseLeave={() => setActiveDevice(null)}
-      onTouchStart={() => setActiveDevice({name: device.label! || device.deviceId, id: device.deviceId})}
+      onTouchStart={() => setActiveDevice({name: device.label || device.deviceId, id: device.deviceId})}
       onTouchEnd={() => setActiveDevice(null)}
       isLinkedActive={isLinkedActive}
       isLockedActive={isLockedActive}

@@ -177,7 +177,7 @@ const Room: React.FC<IRoomProps> = ({roomId, isFavoriteRoom, setFavoriteRoom}) =
   const roomSwitches = deviceData.switches.filter(d => d.roomId === room.roomId);
   const roomLocks = deviceData.locks.filter(d => d.roomId === room.roomId);
   const roomMotion = deviceData.motion.filter(d => d.roomId === room.roomId);
-  const roomScenes = deviceData.scenes.filter(s => getSceneRoomIds(s).includes(room.roomId!));
+  const roomScenes = deviceData.scenes.filter(s => getSceneRoomIds(s).includes(room.roomId));
 
   const findAppsForRoom = (): IApp[] => {
     const iRoomApps = deviceData.apps.filter(a => a.ruleSummary.motionSensors.some((m: DeviceContext) => roomMotion.some(rm => rm.deviceId === m.deviceId)));
@@ -207,7 +207,7 @@ const Room: React.FC<IRoomProps> = ({roomId, isFavoriteRoom, setFavoriteRoom}) =
     source: `${process.env.SMARTAPP_BUILDTIME_APIHOST}/events`
   });
 
-  const roomParts = room.name!.split(' - ');
+  const roomParts = room.name.split(' - ');
   const roomName = roomParts.length > 1 ? roomParts[1] : roomParts[0];
   const roomFloor = roomParts.length > 1 ? roomParts[0] : null;
 
@@ -285,7 +285,7 @@ const Room: React.FC<IRoomProps> = ({roomId, isFavoriteRoom, setFavoriteRoom}) =
       </RoomHeader>
       <RoomTileGrid>
         <Power
-          key={`power-${room.roomId!}`}
+          key={`power-${room.roomId}`}
           room={room}
           isPowerOn={roomSwitches.some(s => s.value === 'on')}
           setActiveDevice={setActiveDevice}
@@ -322,7 +322,7 @@ const Room: React.FC<IRoomProps> = ({roomId, isFavoriteRoom, setFavoriteRoom}) =
         <RoomSceneStrip>
           {roomScenes.map(s => (
             <Scene
-              key={`scene-${s.sceneId!}`}
+              key={`scene-${s.sceneId}`}
               scene={s}
               locationId={deviceData.locationId}
             />
@@ -344,7 +344,7 @@ const Room: React.FC<IRoomProps> = ({roomId, isFavoriteRoom, setFavoriteRoom}) =
                 {ruleParts.dayRule && (
                   <Rule
                     rulePartId={a.installedAppId}
-                    ruleName={`${a.displayName!} Daylight Rule`}
+                    ruleName={`${a.displayName} Daylight Rule`}
                     ruleType="daylight"
                     time={`${ruleParts.dayRule.startTime.format('hA')} - ${ruleParts.dayRule.endTime.format('hA')}`}
                     isRuleActive={isRuleActive(ruleParts.dayRule.startTime, ruleParts.dayRule.endTime)}
@@ -359,7 +359,7 @@ const Room: React.FC<IRoomProps> = ({roomId, isFavoriteRoom, setFavoriteRoom}) =
                 {ruleParts.transitionRule && (
                   <Rule
                     rulePartId={a.installedAppId}
-                    ruleName={`${a.displayName!} Transition Rule`}
+                    ruleName={`${a.displayName} Transition Rule`}
                     ruleType="transition"
                     time={ruleParts.transitionRule.time.format('hA')}
                     isRuleActive={true}
@@ -373,7 +373,7 @@ const Room: React.FC<IRoomProps> = ({roomId, isFavoriteRoom, setFavoriteRoom}) =
                 {ruleParts.nightRule && (
                   <Rule
                     rulePartId={a.installedAppId}
-                    ruleName={`${a.displayName!} Nightlight Rule`}
+                    ruleName={`${a.displayName} Nightlight Rule`}
                     ruleType="nightlight"
                     time={`${ruleParts.nightRule.startTime.format('hA')} - ${ruleParts.nightRule.endTime.format('hA')}`}
                     isRuleActive={isRuleActive(ruleParts.nightRule.startTime, ruleParts.nightRule.endTime)}
@@ -388,7 +388,7 @@ const Room: React.FC<IRoomProps> = ({roomId, isFavoriteRoom, setFavoriteRoom}) =
                 {ruleParts.idleRule && (
                   <Rule
                     rulePartId={a.installedAppId}
-                    ruleName={`${a.displayName!} Idle Rule`}
+                    ruleName={`${a.displayName} Idle Rule`}
                     ruleType="idle"
                     time={ruleParts.idleRule.motionTimeout}
                     isRuleActive={true}

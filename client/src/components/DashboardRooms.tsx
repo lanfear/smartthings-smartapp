@@ -84,8 +84,8 @@ const DashboardRooms: React.FC = () => {
       <DashboardRoomGrid roomCount={deviceData.rooms.length || 0}>
         {deviceData.rooms.map(r => (
           <Room
-            key={`room-${r.roomId!}`}
-            roomId={r.roomId!}
+            key={`room-${r.roomId}`}
+            roomId={r.roomId}
             isFavoriteRoom={favoriteRoom === r.roomId}
             setFavoriteRoom={setFavoriteRoom}
           />
