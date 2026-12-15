@@ -10,22 +10,21 @@ import type {Command, RuleRequest} from '@smartthings/core-sdk';
 import cors from 'cors';
 import express, {type Request} from 'express';
 import {StatusCodes} from 'http-status-codes';
-import type {IResponseLocations, IResponseMeasurements, IRuleComponentType, ISseRuleEvent} from 'types/sharedContracts';
+import type {IResponseLocations, IResponseMeasurements, IRuleComponentType} from 'types/sharedContracts';
 import {isMeasurementType} from './constants/measurements';
 import ReturnResultError from './exceptions/returnResultError';
-import {generateRuleAppKey} from './factories/ruleFactory';
 import {localOnlyMiddleware} from './middlewares';
 import deleteRuleOperation from './operations/deleteRuleOperation';
+import {executeDeviceCommandOnHa, executeSceneOnHa} from './operations/executeHaCommandOperation';
 import getWeatherOperation from './operations/getWeatherOperation';
 import listActivityOperation from './operations/listActivityOperation';
 import {listMeasurementReadingsFromHaOperation} from './operations/listMeasurementEntitiesFromHaOperation';
 import listMeasurementHistoryOperation from './operations/listMeasurementHistoryOperation';
-import manageRuleApplicationOperation from './operations/manageRuleApplicationOperation';
 import readLocationFromHaOperation from './operations/readLocationFromHaOperation';
 import {startMeasurementRecording} from './operations/recordMeasurementsOperation';
 import {cancelReEnableRuleTimers, reEnableRuleAfterDelay, restoreReEnableRuleTimers} from './operations/reEnableRuleAfterDelayOperation';
+import setHaAutomationEnabledOperation from './operations/setHaAutomationEnabledOperation';
 import {getHaConnection} from './provider/haClient';
-import ruleStore from './provider/ruleStore';
 import sceneRoomStore from './provider/sceneRoomStore';
 import settings from './provider/settings';
 import {listInstalledApps} from './provider/smartAppContextStore';
@@ -118,10 +117,10 @@ server.get('/location/:id/activity', async (req, res) => {
   res.json(await listActivityOperation(req.params.id, Number(req.query.hours)));
 });
 
-/* Execute a scene */
+/* Activate a scene (an HA scene entity id) */
 server.post('/location/:id/scenes/:sceneId', async (req, res) => {
-  const result = await getSmartThingsClient().scenes.execute(req.params.sceneId);
-  res.send(result);
+  await executeSceneOnHa(req.params.sceneId);
+  res.send();
 });
 
 /* Associate a scene with (zero or more of) our own rooms - SmartThings has no concept of this itself */
@@ -130,22 +129,33 @@ server.put('/location/:locationId/scenes/:sceneId/rooms', async (req: Request<{l
   res.send();
 });
 
-/* Execute a device command */
+/* Execute a device command: a SmartThings-shaped command, run on the HA entity id `deviceId` */
 server.post('/device/:deviceId', async (req, res) => {
-  const result = await getSmartThingsClient().devices.executeCommand(req.params.deviceId, req.body as Command);
-  res.send(result);
+  await executeDeviceCommandOnHa(req.params.deviceId, req.body as Command);
+  res.send();
 });
 
-/* Enable/Disable a rule component */
+/*
+ * Enable/Disable a rule app: its HA automation, turned on or off. With Home Assistant only the whole app ('all') can be
+ * paused, not a single rule component. A disable may carry `reEnable` (hours, minutes in dev) to turn it back on later
+ */
 server.put('/location/:locationId/rule/:installedAppId/:ruleComponent/:enabled', async (req: Request<{locationId: string; installedAppId: string; ruleComponent: IRuleComponentType | 'all'; enabled: string}>, res) => {
-  // any explicit enable/disable supersedes a pending timed re-enable of the same rule component - otherwise an old timer
-  // could later re-enable a rule that was since disabled on purpose
   const {locationId, installedAppId, ruleComponent} = req.params;
+  const enabled = req.params.enabled !== 'false';
+  if (ruleComponent !== 'all') {
+    res.statusCode = StatusCodes.BAD_REQUEST;
+    res.statusMessage = 'Only the whole rule app can be enabled or disabled';
+    res.send();
+    return;
+  }
+
+  // any explicit enable/disable supersedes a pending timed re-enable - otherwise an old timer could later re-enable an
+  // automation that was since disabled on purpose
   await cancelReEnableRuleTimers(locationId, installedAppId, ruleComponent);
 
-  // saved before the rules change, so the dashboards reloading on the resulting 'rule' event already see the resume time
-  const reEnableDelay = (req.body as {reEnable?: number}).reEnable ?? 0;
-  const hasReEnable = req.params.enabled === 'false' && reEnableDelay > 0;
+  // saved before the automation changes, so the dashboards reloading on the resulting 'rule' event already see the resume time
+  const reEnableDelay = (req.body as {reEnable?: number} | undefined)?.reEnable ?? 0;
+  const hasReEnable = !enabled && reEnableDelay > 0;
   if (hasReEnable) {
     // eslint-disable-next-line no-console
     console.info('Starting re-enable timer from delay value of [', reEnableDelay, ']');
@@ -153,20 +163,16 @@ server.put('/location/:locationId/rule/:installedAppId/:ruleComponent/:enabled',
   }
 
   try {
-    await manageRuleApplicationOperation(locationId, installedAppId, ruleComponent, req.params.enabled === 'false');
+    await setHaAutomationEnabledOperation(installedAppId, enabled);
   } catch (e) {
     if (e instanceof ReturnResultError) {
       // eslint-disable-next-line no-console
-      console.info('Early return from manageRuleApplicationOperation with status [', e.statusCode, '] message [', e.message, ']');
+      console.info('Early return from setHaAutomationEnabledOperation with status [', e.statusCode, '] message [', e.message, ']');
       if (hasReEnable && e.statusCode === Number(StatusCodes.NOT_MODIFIED)) {
-        // already paused: keep the new resume time, and tell dashboards since no rule change will
-        const stored = await ruleStore.get(installedAppId);
-        if (stored) {
-          const event: ISseRuleEvent = {appId: generateRuleAppKey(installedAppId), ruleSummary: stored.newRuleSummary};
-          sse.send(JSON.stringify(event), 'rule');
-        }
+        // already off: keep the new resume time, and tell dashboards since no automation change will
+        sse.send(JSON.stringify({appId: installedAppId}), 'rule');
       } else if (hasReEnable) {
-        // nothing was paused, so there's nothing to resume
+        // nothing was turned off, so there's nothing to resume
         await cancelReEnableRuleTimers(locationId, installedAppId, ruleComponent);
       }
       res.statusCode = e.statusCode;

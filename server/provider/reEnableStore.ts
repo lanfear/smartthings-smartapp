@@ -3,8 +3,10 @@ import redisErrorListener from './redisErrorListener';
 import settings from './settings';
 
 // one hash holding every pending timed re-enable: field = `${installedAppId}:${ruleComponent}`, value = IReEnableEntry JSON.
-// Persisted so a server restart can restore its timers, and so the rule app's config page can show when a pause ends
-const reEnableKey = 'st-reenable';
+// Persisted so a server restart can restore its timers, and so the dashboard can show when a pause ends. Re-enables of
+// HA automations get their own hash: the live SmartThings server shares this Redis and restores (and fires) every entry
+// in 'st-reenable', so sharing it would let each server fire, and so drop, the other's pending re-enables
+const reEnableKey = 'ha-reenable';
 
 export interface IReEnableEntry {
   locationId: string;
