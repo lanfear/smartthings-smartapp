@@ -1,4 +1,4 @@
-import type {IMeasurementHistoryPoint, IMeasurementType} from 'types/sharedContracts';
+import type {IMeasurementHistoryPoint, IMeasurementType, Nullable} from 'types/sharedContracts';
 import {measurementTypes} from '../constants/measurements';
 import {callHaRest} from '../provider/haClient';
 import {haStoreLocationId, readHaSnapshot, type IHaSnapshot} from '../provider/haRegistry';
@@ -16,7 +16,7 @@ const msPerDay = hoursPerDay * 60 * msPerMinute;
 // one entity's states from /api/history/period with minimal_response: only the first carries the entity id
 interface IHaHistoryState {
   entity_id?: string;
-  state: string;
+  state: Nullable<string>; // HA's history has the odd state-less entry
   last_changed: string;
 }
 
@@ -62,7 +62,7 @@ const backfillMeasurement = async (snapshot: IHaSnapshot, measurement: IMeasurem
     const points = states.flatMap((s): IMeasurementHistoryPoint[] => {
       const epoch = Date.parse(s.last_changed);
       const value = Number(s.state);
-      return s.state.trim() && Number.isFinite(epoch) && Number.isFinite(value) ? [{epoch, value}] : [];
+      return s.state?.trim() && Number.isFinite(epoch) && Number.isFinite(value) ? [{epoch, value}] : [];
     });
     await measurementStore.addPoints(haStoreLocationId, measurement, entity.deviceId, entity.componentId, points);
     return Math.min(...points.map(p => p.epoch));
