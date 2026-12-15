@@ -25,8 +25,6 @@ import {cancelReEnableRuleTimers, reEnableRuleAfterDelay, restoreReEnableRuleTim
 import setHaAutomationEnabledOperation from './operations/setHaAutomationEnabledOperation';
 import {getHaConnection} from './provider/haClient';
 import settings from './provider/settings';
-import smartAppControl from './provider/smartAppControl';
-import smartAppRule from './provider/smartAppRule';
 import getSmartThingsClient from './provider/smartThingsClient';
 import sse from './provider/sse';
 
@@ -35,15 +33,6 @@ const server = express();
 server.use(cors()); // TODO: this could be improved
 server.use(express.json());
 // server.use(express.static(path.join(__dirname, '../public')));
-
-/* Handle lifecycle event calls from SmartThings */
-server.post('/smartapp/control', (req, res) => {
-  void smartAppControl.handleHttpCallback(req, res);
-});
-
-server.post('/smartapp/rule', (req, res) => {
-  void smartAppRule.handleHttpCallback(req, res);
-});
 
 server.use('/', localOnlyMiddleware);
 server.get('/locations', async (req, res) => {
