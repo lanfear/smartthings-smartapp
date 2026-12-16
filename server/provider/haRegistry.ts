@@ -9,6 +9,9 @@ export const motionDeviceClasses = ['motion', 'occupancy', 'presence'];
 
 export const domainOf = (entityId: string): string => entityId.split('.')[0];
 
+// lights that take a brightness: any color mode but plain on/off (switches and fans never do here)
+export const isDimmable = (state: HassEntity): boolean => domainOf(state.entity_id) === 'light' && ((state.attributes.supported_color_modes as Nullable<string[]> | undefined) ?? []).some(m => m !== 'onoff');
+
 export const isMotionSensor = (state: HassEntity): boolean => domainOf(state.entity_id) === 'binary_sensor' && motionDeviceClasses.includes(state.attributes.device_class ?? '');
 
 // areas left off the dashboard, with every entity in them (compared case-insensitively)

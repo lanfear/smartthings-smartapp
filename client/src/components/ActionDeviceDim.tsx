@@ -32,11 +32,12 @@ const onDropStatic = async (item: IDragAndDropItem, allSwitches: IResponseSwitch
   }
 
   try {
-    if (item.type === IDragAndDropType.Device) {
+    // only lights that dim take a level: plugs, fans and on/off lights are left alone
+    if (item.type === IDragAndDropType.Device && allSwitches.some(s => s.deviceId === item.id && s.dimmable)) {
       // eslint-disable-next-line @typescript-eslint/no-magic-numbers
       await executeDeviceCommand(item.id, 'switchLevel', 'setLevel', 'main', [dimLevelSliderValue, 50]);
     } else if (item.type === IDragAndDropType.Power) {
-      const roomSwitches = allSwitches.filter(d => d.roomId === item.id);
+      const roomSwitches = allSwitches.filter(d => d.roomId === item.id && d.dimmable);
       // TODO: this can be a single call if we expose the API properly
       // eslint-disable-next-line @typescript-eslint/no-magic-numbers
       await Promise.all(roomSwitches.map(s => executeDeviceCommand(s.deviceId, 'switchLevel', 'setLevel', 'main', [dimLevelSliderValue, 50])));

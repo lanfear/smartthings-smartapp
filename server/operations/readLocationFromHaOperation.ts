@@ -1,6 +1,6 @@
 import type {HassEntity} from 'home-assistant-js-websocket';
 import type {IDevice, IResponseLocation, IScene} from 'types/sharedContracts';
-import {domainOf, isMotionSensor, readHaSnapshot, switchDomains} from '../provider/haRegistry';
+import {domainOf, isDimmable, isMotionSensor, readHaSnapshot, switchDomains} from '../provider/haRegistry';
 import readRuleAppsFromHaOperation from './readRuleAppsFromHaOperation';
 
 /**
@@ -13,7 +13,12 @@ const readLocationFromHaOperation = async (locationId: string): Promise<IRespons
 
   const toDevices = (filter: (s: HassEntity) => boolean, toValue: (state: string) => string): IDevice[] => states.flatMap(s => {
     const roomId = filter(s) && isListed(s.entity_id) ? areaOf(s.entity_id) : null;
-    return roomId ? [{deviceId: s.entity_id, label: label(s), roomId: roomId, value: toValue(s.state)}] : [];
+    if (!roomId) {
+      return [];
+    }
+    const device: IDevice = {deviceId: s.entity_id, label: label(s), roomId: roomId, value: toValue(s.state)};
+    // switches say whether they dim, so the dashboard only sends levels to those
+    return [switchDomains.includes(domainOf(s.entity_id)) ? {...device, dimmable: isDimmable(s)} : device];
   });
 
   const scenes = states.flatMap((s): IScene[] => {
