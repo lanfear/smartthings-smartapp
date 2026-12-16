@@ -77,8 +77,7 @@ The optional tunnel runs in its own console (`npm run tunnel`), so restarting `n
 
 # CAVEATS/CONSIDERATIONS/BUGS
 1) **The node express website is only protected by local ip detection**  This is not considered adequate protection by web security experts.
-2) No live updates yet: the dashboard shows a command's result when Home Assistant reports it right away, and otherwise on reload
-3) Very 'perscriptive' ESLint RuleSet
+2) Very 'perscriptive' ESLint RuleSet
    - I feel that the 'default' ESLint ruleset, while a good start, does not demand enough coding standards and consistent practices, so I leveraged a specific ruleset with which I am familiar that is a lot more explicit.  Relax or tune this as you wish if you do not like the standards that are defined.
 
 # RELEASE/PRODUCTION
