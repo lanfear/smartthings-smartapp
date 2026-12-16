@@ -1,8 +1,6 @@
 import {StatusCodes} from 'http-status-codes';
-import type {ISseRuleEvent} from 'types/sharedContracts';
 import ReturnResultError from '../exceptions/returnResultError';
 import {callHaRest, callHaWs} from '../provider/haClient';
-import sse from '../provider/sse';
 import type {IHaState} from '../types/homeAssistant';
 
 /**
@@ -25,10 +23,6 @@ const setHaAutomationEnabledOperation = async (automationId: string, enabled: bo
     // eslint-disable-next-line camelcase
     body: JSON.stringify({entity_id: automation.entity_id})
   });
-
-  // dashboards reload their location data on any 'rule' event, which picks up the new state and resume time
-  const event: Pick<ISseRuleEvent, 'appId'> = {appId: automationId};
-  sse.send(JSON.stringify(event), 'rule');
 };
 
 export default setHaAutomationEnabledOperation;

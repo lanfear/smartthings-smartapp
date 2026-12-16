@@ -1,9 +1,8 @@
 import {StatusCodes} from 'http-status-codes';
-import type {IDeviceCommand, ISseEvent, ISseEventType, Nullable} from 'types/sharedContracts';
+import type {IDeviceCommand} from 'types/sharedContracts';
 import ReturnResultError from '../exceptions/returnResultError';
 import {callHaRest} from '../provider/haClient';
 import {domainOf, switchDomains} from '../provider/haRegistry';
-import sse from '../provider/sse';
 import type {IHaState} from '../types/homeAssistant';
 
 interface IHaService {
@@ -38,17 +37,6 @@ const toHaService = (entityId: string, command: IDeviceCommand): IHaService => {
   return unsupported();
 };
 
-// HA's REST service call returns the states that changed while it ran. Until the server subscribes to HA's state
-// changes, pass the target's on to the dashboards, so a command they send shows without a reload
-const sendChangedStates = (entityId: string, changed: IHaState[]): void => {
-  const state = changed.find(s => s.entity_id === entityId);
-  const type: Nullable<ISseEventType> = domainOf(entityId) === 'lock' ? 'lock' : switchDomains.includes(domainOf(entityId)) ? 'switch' : null;
-  if (state && type) {
-    const event: ISseEvent = {deviceId: entityId, value: state.state};
-    sse.send(JSON.stringify(event), type);
-  }
-};
-
 const callService = async (entityId: string, {domain, service, data}: IHaService): Promise<IHaState[]> => await callHaRest<IHaState[]>(
   `/api/services/${domain}/${service}`,
   // eslint-disable-next-line camelcase
@@ -57,7 +45,8 @@ const callService = async (entityId: string, {domain, service, data}: IHaService
 
 /** run a dashboard device command (`IDeviceCommand`) on the HA entity `entityId` */
 export const executeDeviceCommandOnHa = async (entityId: string, command: IDeviceCommand): Promise<void> => {
-  sendChangedStates(entityId, await callService(entityId, toHaService(entityId, command)));
+  // the resulting state change reaches the dashboards through the HA subscription (provider/haEvents.ts)
+  await callService(entityId, toHaService(entityId, command));
 };
 
 /** activate the HA scene `entityId` */

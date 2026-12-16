@@ -23,6 +23,7 @@ import {startMeasurementRecording} from './operations/recordMeasurementsOperatio
 import {cancelReEnableRuleTimers, reEnableRuleAfterDelay, restoreReEnableRuleTimers} from './operations/reEnableRuleAfterDelayOperation';
 import setHaAutomationEnabledOperation from './operations/setHaAutomationEnabledOperation';
 import {getHaConnection} from './provider/haClient';
+import {startHaEventForwarding} from './provider/haEvents';
 import {haStoreLocationId, readHaSnapshot} from './provider/haRegistry';
 import settings from './provider/settings';
 import sse from './provider/sse';
@@ -184,6 +185,7 @@ server.listen(settings.hostPort, settings.hostName, () => {
   // eslint-disable-next-line no-console
   console.log(`Server is up and running at http://${settings.hostName}:${settings.hostPort}`);
   startMeasurementRecording();
+  startHaEventForwarding();
   getHaConnection().then(c => {
     // eslint-disable-next-line no-console
     console.log(`Connected to Home Assistant ${c.haVersion} at ${settings.haUrl}`);
