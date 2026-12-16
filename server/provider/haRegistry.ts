@@ -3,6 +3,14 @@ import type {IHaArea, IHaDevice, IHaEntityEntry} from 'types/homeAssistant';
 import type {Nullable} from 'types/sharedContracts';
 import {callHaWs} from './haClient';
 
+// entity domains the dashboard shows as switches, and the binary_sensor device classes it shows as motion sensors
+export const switchDomains = ['light', 'switch', 'fan'];
+export const motionDeviceClasses = ['motion', 'occupancy', 'presence'];
+
+export const domainOf = (entityId: string): string => entityId.split('.')[0];
+
+export const isMotionSensor = (state: HassEntity): boolean => domainOf(state.entity_id) === 'binary_sensor' && motionDeviceClasses.includes(state.attributes.device_class ?? '');
+
 // areas left off the dashboard, with every entity in them (compared case-insensitively)
 const hiddenAreaNames = ['invisible'];
 

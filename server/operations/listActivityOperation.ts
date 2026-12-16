@@ -1,38 +1,21 @@
-import type {Device} from '@smartthings/core-sdk';
+import type {HassEntity} from 'home-assistant-js-websocket';
 import type {IActivityDevice, IActivityKind, IActivityPeriod, IResponseActivity, Nullable} from 'types/sharedContracts';
-import activityStore, {type IActivityEvent} from '../provider/activityStore';
-import listDevicesFromApiOperation from './listDevicesFromApiOperation';
+import {readHaHistory, type IHaHistoryState} from '../provider/haHistory';
+import {domainOf, isMotionSensor, readHaSnapshot, switchDomains} from '../provider/haRegistry';
 import {clampHistoryHours} from './listMeasurementHistoryOperation';
 
 const msPerHour = 60 * 60 * 1000;
 
-const activityAttributes: Record<IActivityKind, {capability: string; attribute: string; onValue: string}> = {
-  motion: {capability: 'motionSensor', attribute: 'motion', onValue: 'active'},
-  light: {capability: 'switch', attribute: 'switch', onValue: 'on'}
-};
-
-// the device's current value from includeStatus - only the main component, matching what the control app records
-const getCurrentValue = (device: Device, kind: IActivityKind): Nullable<string> => {
-  const {capability, attribute} = activityAttributes[kind];
-  const value = device.components?.find(c => c.id === 'main')?.capabilities.find(c => c.id === capability)?.status?.[attribute]?.value;
-  return typeof value === 'string' ? value : null;
-};
-
-/**
- * On/active stretches from `start` to `until`. The value in effect at `start` is the last event before it; failing
- * that, the opposite of the first event in the window; failing that (nothing has changed since recording started), the
- * device's current value.
- */
-const buildPeriods = (before: Nullable<IActivityEvent>, events: IActivityEvent[], current: Nullable<string>, onValue: string, start: number, until: number): IActivityPeriod[] => {
-  const initiallyOn = before
-    ? before.value === onValue
-    : events.length ? events[0].value !== onValue : current === onValue;
+// on/active stretches from HA's history, whose first state is the one in effect at the window's start. Anything but
+// 'on' (off, unavailable, unknown) ends a stretch
+const buildPeriods = (states: IHaHistoryState[], until: number): IActivityPeriod[] => {
   const periods: IActivityPeriod[] = [];
-  let onSince: Nullable<number> = initiallyOn ? start : null;
-  for (const {epoch, value} of events) {
-    if (value === onValue && onSince === null) {
+  let onSince: Nullable<number> = null;
+  for (const {state, last_changed: changed} of states) {
+    const epoch = Date.parse(changed);
+    if (state === 'on' && onSince === null) {
       onSince = epoch;
-    } else if (value !== onValue && onSince !== null) {
+    } else if (state !== 'on' && onSince !== null) {
       periods.push([onSince, epoch]);
       onSince = null;
     }
@@ -43,35 +26,36 @@ const buildPeriods = (before: Nullable<IActivityEvent>, events: IActivityEvent[]
   return periods;
 };
 
-/** motion sensor and switch activity for a location over the last `hours`, from what the control SmartApp recorded */
+/**
+ * Motion sensor and switch activity over the last `hours`, from HA's recorder history - only as far back as it keeps
+ * (10 days by default), which `recordingSince` marks. Devices are the dashboard's (see readLocationFromHaOperation).
+ */
 const listActivityOperation = async (locationId: string, hours?: number): Promise<IResponseActivity> => {
   const until = Date.now();
   const since = until - (clampHistoryHours(hours) * msPerHour);
-  const recordingSince = await activityStore.getRecordingSince(locationId);
+  const {states, areaOf, deviceIdOf, isListed, label} = await readHaSnapshot();
 
-  // the capability filter can't OR, so one list per kind. a device with a motion sensor counts as motion only (some
-  // motion sensors also expose a switch, e.g. to turn off their status light)
-  const [motionDevices, switchDevices] = await Promise.all([
-    listDevicesFromApiOperation({locationId: [locationId], capability: activityAttributes.motion.capability, includeStatus: true}),
-    listDevicesFromApiOperation({locationId: [locationId], capability: activityAttributes.light.capability, includeStatus: true})
-  ]);
-  const motionIds = new Set(motionDevices.map(d => d.deviceId));
-  const devicesByKind: [Device, IActivityKind][] = [
-    ...motionDevices.map((d): [Device, IActivityKind] => [d, 'motion']),
-    ...switchDevices.filter(d => !motionIds.has(d.deviceId)).map((d): [Device, IActivityKind] => [d, 'light'])
+  // a device with a motion sensor counts as motion only (some also have a switch, eg. for their status light)
+  const shown = (s: HassEntity): boolean => isListed(s.entity_id) && areaOf(s.entity_id) !== null;
+  const motion = states.filter(s => isMotionSensor(s) && shown(s));
+  const motionDeviceIds = new Set(motion.map(s => deviceIdOf(s.entity_id)).filter(id => id !== null));
+  const switches = states.filter(s => switchDomains.includes(domainOf(s.entity_id)) && shown(s) && !motionDeviceIds.has(deviceIdOf(s.entity_id) ?? ''));
+  const entities = [
+    ...motion.map((s): [HassEntity, IActivityKind] => [s, 'motion']),
+    ...switches.map((s): [HassEntity, IActivityKind] => [s, 'light'])
   ];
 
-  // nothing is known before recording started, so periods only cover the recorded part of the window
-  const start = recordingSince === null ? until : Math.max(since, recordingSince);
-  const devices = await Promise.all(devicesByKind.map(async ([device, kind]): Promise<IActivityDevice> => {
-    const {before, events} = recordingSince === null ? {before: null, events: []} : await activityStore.getEvents(locationId, device.deviceId, start);
-    return {
-      deviceId: device.deviceId,
-      label: device.label ?? device.name ?? device.deviceId,
-      ...(device.roomId ? {roomId: device.roomId} : {}),
-      kind: kind,
-      periods: recordingSince === null ? [] : buildPeriods(before, events, getCurrentValue(device, kind), activityAttributes[kind].onValue, start, until)
-    };
+  const history = await readHaHistory(entities.map(([s]) => s.entity_id), since, until);
+  // HA stamps each entity's first state with the window start, unless it has nothing that old
+  const firstEpochs = [...history.values()].map(h => Date.parse(h[0].last_changed)).filter(Number.isFinite);
+  const recordingSince = firstEpochs.length ? Math.min(...firstEpochs) : null;
+
+  const devices = entities.map(([s, kind]): IActivityDevice => ({
+    deviceId: s.entity_id,
+    label: label(s),
+    roomId: areaOf(s.entity_id) ?? '',
+    kind: kind,
+    periods: buildPeriods(history.get(s.entity_id) ?? [], until)
   }));
 
   return {locationId, since, until, recordingSince, devices};

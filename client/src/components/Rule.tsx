@@ -1,9 +1,8 @@
 import dayjs from 'dayjs';
 import React from 'react';
-import {useDrag} from 'react-dnd';
 import {useTranslation} from 'react-i18next';
 import global, {showControlCaptions} from '../constants/global';
-import {createDragConfig, IDragAndDropType} from '../factories/dragAndDropFactory';
+import {IDragAndDropType} from '../factories/dragAndDropFactory';
 import {ControlContainer, ControlIcon, ControlLogo, ControlStatus} from '../factories/styleFactory';
 import type {IActiveControl} from '../types/interfaces';
 import type {IRuleComponentType, Nullable} from '../types/sharedContracts';
@@ -16,10 +15,10 @@ const formatPausedUntil = (epoch: number): string => {
   return at.format(at.isSame(dayjs(), 'day') ? 'h:mmA' : 'ddd h:mmA');
 };
 
+// a rule component of an app: shown, not draggable - only the whole app (SmartApp.tsx) can be paused
 const Rule: React.FC<IRuleProps> = ({rulePartId, ruleName, ruleType, time, isRuleActive, isRuleEnabled, pausedUntil, isKeyRule, setActiveDevice, isLinkedActive, isLockedActive}) => {
   const {t} = useTranslation();
   const dragId = `${ruleType.toLowerCase()}-${rulePartId}`;
-  const [collected, drag] = useDrag(() => (createDragConfig(IDragAndDropType.Rule, rulePartId, ruleName, ruleType)));
   const iconography = `${isKeyRule ? '🔑' : ''}${isRuleEnabled ? '' : '🚫'}`;
   // while a timed pause runs, its end time replaces the rule's schedule in the caption
   const pausedUntilText = !isRuleEnabled && pausedUntil ? formatPausedUntil(pausedUntil) : null;
@@ -27,10 +26,6 @@ const Rule: React.FC<IRuleProps> = ({rulePartId, ruleName, ruleType, time, isRul
   return (
     <ControlContainer
       title={pausedUntilText ? t('dashboard.rule.pausedUntil', {time: pausedUntilText}) : ''}
-      ref={node => {
-        drag(node);
-      }}
-      {...collected}
       rgb={isRuleActive ? `${global.palette.control.rgb.rule}` : `${global.palette.control.rgb.inactive}`}
       onMouseEnter={() => setActiveDevice({name: ruleName, id: `${IDragAndDropType.Rule}-${dragId}`})}
       onMouseLeave={() => setActiveDevice(null)}

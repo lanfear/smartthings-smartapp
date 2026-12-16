@@ -1,6 +1,5 @@
 import React, {useState} from 'react';
 import {useTranslation} from 'react-i18next';
-import styled from 'styled-components';
 import global from '../constants/global';
 import {
   DashboardTitle,
@@ -13,22 +12,14 @@ import {
   DashboardCardFieldLabel,
   DashboardCardFieldValue,
   DashboardCardActions,
-  DashboardActionButton,
-  DashboardChipToggle
+  DashboardActionButton
 } from '../factories/styleFactory';
 import executeScene from '../operations/executeScene';
-import setSceneRooms from '../operations/setSceneRooms';
 import {getSceneRoomIds, revalidateDeviceDataForLocation, useDeviceData, useLocationIdParam} from '../store/DeviceContextStore';
 import type {IRoom, Nullable} from '../types/sharedContracts';
 import LocationRequiredHint from './LocationRequiredHint';
 
-const RoomChipRow = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-`;
-
-// rooms are named 'Floor - Room' throughout this app (see Room.tsx) - keep the chip label just the room part
+// rooms are named 'Floor - Room' throughout this app (see Room.tsx) - show just the room part; a scene's room is its HA area
 const getRoomDisplayName = (room: IRoom): string => {
   const roomParts = room.name.split(' - ');
   return roomParts.length > 1 ? roomParts[1] : roomParts[0];
@@ -54,12 +45,6 @@ const DashboardScenes: React.FC = () => {
     }
   };
 
-  const handleToggleSceneRoom = async (sceneId: string, roomId: string, currentRoomIds: string[]): Promise<void> => {
-    const nextRoomIds = currentRoomIds.includes(roomId) ? currentRoomIds.filter(id => id !== roomId) : [...currentRoomIds, roomId];
-    await setSceneRooms(deviceData.locationId, sceneId, nextRoomIds);
-    await revalidateDeviceDataForLocation(deviceData.locationId);
-  };
-
   return (
     <>
       <DashboardTitle>
@@ -83,27 +68,14 @@ const DashboardScenes: React.FC = () => {
                   {s.sceneId}
                 </DashboardCardFieldValue>
               </DashboardCardField>
-              <DashboardCardFieldLabel>
-                {t('dashboard.scene.header.rooms')}
-              </DashboardCardFieldLabel>
-              <RoomChipRow>
-                {deviceData.rooms.map(r => {
-                  const currentRoomIds = getSceneRoomIds(s);
-                  const selected = currentRoomIds.includes(r.roomId);
-                  return (
-                    <DashboardChipToggle
-                      key={`scene-room-${s.sceneId}-${r.roomId}`}
-                      selected={selected}
-                      rgb={global.palette.control.rgb.scene}
-                      onClick={() => {
-                        void handleToggleSceneRoom(s.sceneId, r.roomId, currentRoomIds);
-                      }}
-                    >
-                      {getRoomDisplayName(r)}
-                    </DashboardChipToggle>
-                  );
-                })}
-              </RoomChipRow>
+              <DashboardCardField>
+                <DashboardCardFieldLabel>
+                  {t('dashboard.scene.header.rooms')}
+                </DashboardCardFieldLabel>
+                <DashboardCardFieldValue>
+                  {deviceData.rooms.filter(r => getSceneRoomIds(s).includes(r.roomId)).map(getRoomDisplayName).join(', ')}
+                </DashboardCardFieldValue>
+              </DashboardCardField>
             </DashboardCardBody>
             <DashboardCardActions>
               <DashboardActionButton

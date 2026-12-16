@@ -6,7 +6,6 @@ import {createDropConfig, IDragAndDropType, type IDragAndDropItem} from '../fact
 import {SliderActionContainer, SliderFill, SliderTrack} from '../factories/styleFactory';
 import executeRuleControl from '../operations/executeRuleControl';
 import {useLocationContextStore} from '../store/LocationContextStore';
-import type {IRuleComponentType} from '../types/sharedContracts';
 
 // server treats reEnable as hours (minutes in dev), so fractional values work for sub-hour steps
 const reEnableSteps: {reEnableAfter: number; label: string}[] = [
@@ -21,7 +20,7 @@ const reEnableSteps: {reEnableAfter: number; label: string}[] = [
 const noStepSelected = -1;
 const timedSliderColor = `#${global.palette.control.rgb.rule}`;
 
-export const timedDisableAcceptTypes = [IDragAndDropType.Rule, IDragAndDropType.App];
+export const timedDisableAcceptTypes = [IDragAndDropType.App];
 
 const TimedLabelContainer = styled.div`
   display: flex;
@@ -70,10 +69,7 @@ const ActionRuleDisableTimed: React.FC = () => {
       const {reEnableAfter} = reEnableSteps[stepIndex];
       try {
         if (item.type === IDragAndDropType.App) {
-          await executeRuleControl(locationId!, item.id, 'all', false, reEnableAfter);
-        }
-        if (item.type === IDragAndDropType.Rule) {
-          await executeRuleControl(locationId!, item.id, item.subtype as IRuleComponentType, false, reEnableAfter);
+          await executeRuleControl(locationId!, item.id, false, reEnableAfter);
         }
         return item;
       } finally {

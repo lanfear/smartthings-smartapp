@@ -6,20 +6,15 @@ import {TouchBackend} from 'react-dnd-touch-backend';
 import {Routes, Route} from 'react-router-dom';
 // Components
 import {SWRConfig} from 'swr';
-import AdvancedTemplates from './components/AdvancedTemplates';
-import BasicTemplates from './components/BasicTemplates';
 import DashboardActivity from './components/DashboardActivity';
 import DashboardApps from './components/DashboardApps';
 import DashboardClimate from './components/DashboardClimate';
 import DashboardRooms from './components/DashboardRooms';
-import DashboardRules from './components/DashboardRules';
 import DashboardScenes from './components/DashboardScenes';
 import DebugInfo from './components/DebugInfo';
 import Home from './components/Home';
 import Locations from './components/Locations';
 import NavMenu from './components/NavMenu';
-import RuleExamples from './components/RuleExamples';
-import SmartApps from './components/SmartApps';
 import global from './constants/global';
 import StyledComponentProvider from './providers/StyledComponentProvider';
 import {useDeviceStore} from './store/DeviceContextStore';
@@ -61,22 +56,6 @@ const App: React.FC = () => {
                 element={<DebugInfo />}
               />
               <Route
-                path="rule-examples"
-                element={<RuleExamples />}
-              />
-              <Route
-                path="basic-templates"
-                element={<BasicTemplates />}
-              />
-              <Route
-                path="advanced-templates"
-                element={<AdvancedTemplates />}
-              />
-              <Route
-                path="smartapps"
-                element={<SmartApps />}
-              />
-              <Route
                 path="locations"
                 element={<Locations />}
               />
@@ -91,10 +70,6 @@ const App: React.FC = () => {
               <Route
                 path={`${global.routing.dashboardSegment}/:locationId/scenes`}
                 element={(<DashboardScenes />)}
-              />
-              <Route
-                path={`${global.routing.dashboardSegment}/:locationId/rules`}
-                element={(<DashboardRules />)}
               />
               <Route
                 path={`${global.routing.dashboardSegment}/:locationId/apps`}

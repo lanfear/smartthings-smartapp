@@ -1,17 +1,12 @@
 import type {HassEntity} from 'home-assistant-js-websocket';
 import type {IDevice, IResponseLocation, IScene} from 'types/sharedContracts';
-import {readHaSnapshot} from '../provider/haRegistry';
+import {domainOf, isMotionSensor, readHaSnapshot, switchDomains} from '../provider/haRegistry';
 import readRuleAppsFromHaOperation from './readRuleAppsFromHaOperation';
-
-const switchDomains = ['light', 'switch', 'fan'];
-const motionDeviceClasses = ['motion', 'occupancy', 'presence'];
-
-const domainOf = (entityId: string): string => entityId.split('.')[0];
 
 /**
  * The location's rooms, devices, scenes and rule apps, from Home Assistant. Rooms are HA areas. Devices and scenes are
  * HA entities, keyed by entity id, shown when they're listed (see provider/haRegistry.ts - marking an entity hidden in
- * HA takes it off the dashboard) and in a shown area. There are no SmartThings rules here, so `rules` is always empty.
+ * HA takes it off the dashboard) and in a shown area.
  */
 const readLocationFromHaOperation = async (locationId: string): Promise<IResponseLocation> => {
   const {shownAreas, states, areaOf, isListed, label} = await readHaSnapshot();
@@ -33,11 +28,7 @@ const readLocationFromHaOperation = async (locationId: string): Promise<IRespons
     // values are already 'on'/'off' (and 'locked'/'unlocked') like SmartThings', apart from motion's
     switches: toDevices(s => switchDomains.includes(domainOf(s.entity_id)), state => state),
     locks: toDevices(s => domainOf(s.entity_id) === 'lock', state => state),
-    motion: toDevices(
-      s => domainOf(s.entity_id) === 'binary_sensor' && motionDeviceClasses.includes(s.attributes.device_class ?? ''),
-      state => (state === 'on' ? 'active' : 'inactive')
-    ),
-    rules: [],
+    motion: toDevices(isMotionSensor, state => (state === 'on' ? 'active' : 'inactive')),
     apps: await readRuleAppsFromHaOperation(states)
   };
 };

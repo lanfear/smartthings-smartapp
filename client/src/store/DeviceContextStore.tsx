@@ -28,7 +28,6 @@ const initialDeviceData: IResponseLocation = {
   switches: [],
   locks: [],
   motion: [],
-  rules: [],
   apps: []
 };
 

@@ -44,71 +44,20 @@ const NavMenu: React.FC = () => {
   ));
 
   const debugOptions = (
-    <>
-      <DropdownOption
-        key="nav-info"
-        isChecked={false}
+    <DropdownOption
+      key="nav-info"
+      isChecked={false}
+    >
+      <Link
+        className="navbar-item flex-column-center"
+        to="/info"
       >
-        <Link
-          className="navbar-item flex-column-center"
-          to="/info"
-        >
-          Info
-        </Link>
-      </DropdownOption>
-      <DropdownOption
-        key="nav-rule-examples"
-        isChecked={false}
-      >
-        <Link
-          className="navbar-item flex-column-center"
-          to="/rule-examples"
-        >
-          Rule Examples
-        </Link>
-      </DropdownOption>
-      <DropdownOption
-        key="nav-basic-templates"
-        isChecked={false}
-      >
-
-        <Link
-          className="navbar-item flex-column-center"
-          to="/basic-templates"
-        >
-          Basic Templates
-        </Link>
-      </DropdownOption>
-      <DropdownOption
-        key="nav-advanced-templates"
-        isChecked={false}
-      >
-        <Link
-          className="navbar-item flex-column-center"
-          to="/advanced-templates"
-        >
-          Advanced Templates
-        </Link>
-      </DropdownOption>
-      <DropdownOption
-        key="nav-smartapps-debug"
-        isChecked={false}
-      >
-        <Link
-          className="navbar-item flex-column-center"
-          to="/smartapps"
-        >
-          Debugging (SmartApps)
-        </Link>
-      </DropdownOption>
-    </>
+        Info
+      </Link>
+    </DropdownOption>
   );
 
-  const debugSelected = routeLocation.pathname.endsWith('/info')
-    || routeLocation.pathname.endsWith('/rule-examples')
-    || routeLocation.pathname.endsWith('/basic-templates')
-    || routeLocation.pathname.endsWith('/advanced-templates')
-    || routeLocation.pathname.endsWith('/smartapps');
+  const debugSelected = routeLocation.pathname.endsWith('/info');
 
   return (
     <nav
@@ -138,13 +87,6 @@ const NavMenu: React.FC = () => {
         to={`/${global.routing.dashboardSegment}/${locationId}/scenes`}
       >
         Scenes
-      </Link>
-      <Link
-        key="location-rules"
-        className={`navbar-item flex-column-center ${routeLocation.pathname.endsWith('/rules') ? 'selected' : ''}`}
-        to={`/${global.routing.dashboardSegment}/${locationId}/rules`}
-      >
-        Rules
       </Link>
       <Link
         key="location-apps"
