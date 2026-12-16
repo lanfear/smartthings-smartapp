@@ -56,6 +56,9 @@ CLIENT_RUNTIME_BASEURL= # optional, path prefix when the dashboard is served bel
 - **Rooms** are HA areas, except one named `Invisible`. A device or scene shows in its entity's area, else its device's area.
 - **Devices** are `light`, `switch` and `fan` entities (switches), `lock` entities and motion/occupancy/presence binary sensors. Entities that are disabled, hidden, or config/diagnostic entities don't show: marking an entity hidden in HA takes it off the dashboard.
 - **Rule apps** are the automations made from our room lighting blueprint. Pausing one turns the automation off.
+- **Labels** in HA (Settings > Labels) tune what shows, matched by name in any case. With neither, everything above shows as usual. On an area or a device they cover everything in it; hidden wins over read-only.
+  - `DashboardHidden`: left off the dashboard everywhere (rooms, Home, Climate, Activity), and its measurements aren't recorded
+  - `DashboardReadOnly`: shown with its live state and a 🛡️, but it can't be switched, run or paused from the dashboard; room-wide Off and Dim skip it
 
 ## Everyday development instructions
 
