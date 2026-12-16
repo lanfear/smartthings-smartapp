@@ -145,7 +145,7 @@ const SwitchesTile: React.FC = () => {
 
   // room tiles keep switch state live while they're on screen - the Home page has none, so it listens itself
   const eventSource = useEventSource({
-    source: `${process.env.SMARTAPP_BUILDTIME_APIHOST}/events`,
+    source: `${process.env.CLIENT_BUILDTIME_APISERVER_URL}/events`,
     enabled: !!deviceData.locationId
   });
   useEventSourceListener<ISseEvent>({

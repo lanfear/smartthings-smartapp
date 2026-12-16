@@ -14,7 +14,7 @@ const getMeasurementHistory = async (locationId: string, measurement: IMeasureme
   if (options.bucketMinutes) {
     query.set('bucketMinutes', `${options.bucketMinutes}`);
   }
-  const response = await fetch(`${process.env.SMARTAPP_BUILDTIME_APIHOST}/location/${locationId}/measurements/${measurement}/history?${query.toString()}`);
+  const response = await fetch(`${process.env.CLIENT_BUILDTIME_APISERVER_URL}/location/${locationId}/measurements/${measurement}/history?${query.toString()}`);
   return await response.json() as IResponseMeasurementHistory;
 };
 

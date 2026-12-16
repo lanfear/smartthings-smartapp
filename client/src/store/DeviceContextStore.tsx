@@ -109,7 +109,7 @@ export const useDeviceStore = (): IDeviceContextStore => {
 
   // listen to sse events
   const deviceEventSource = useEventSource({
-    source: `${process.env.SMARTAPP_BUILDTIME_APIHOST}/events`,
+    source: `${process.env.CLIENT_BUILDTIME_APISERVER_URL}/events`,
     enabled: !!locationId
   });
 

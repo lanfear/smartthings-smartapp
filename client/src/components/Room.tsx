@@ -204,7 +204,7 @@ const Room: React.FC<IRoomProps> = ({roomId, isFavoriteRoom, setFavoriteRoom}) =
   const lockedDevices = roomSwitches.filter(r => activeRuleControlSwitches.some(did => r.deviceId === did.deviceId));
 
   const deviceEventSource = useEventSource({
-    source: `${process.env.SMARTAPP_BUILDTIME_APIHOST}/events`
+    source: `${process.env.CLIENT_BUILDTIME_APISERVER_URL}/events`
   });
 
   const roomParts = room.name.split(' - ');

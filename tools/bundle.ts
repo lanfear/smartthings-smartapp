@@ -81,7 +81,7 @@ const urlLoader = ({minify, sourceMaps}: {minify: BuildOptions['minify']; source
 });
 
 const dotEnv = dotenvRun({
-  prefix: 'SMARTAPP_BUILDTIME_',
+  prefix: 'CLIENT_BUILDTIME_',
   cwd: clientDir,
   root: clientDir
 });
@@ -118,9 +118,9 @@ const bundleIndex = async (isLocal: boolean): Promise<void> => {
     sourcemap: isLocal ? 'inline' : true,
     target: 'chrome106',
     outfile: output,
-    // the dotenv plugin merges its SMARTAPP_BUILDTIME_ values into this
+    // the dotenv plugin merges its CLIENT_BUILDTIME_ values into this
     define: {
-      'process.env.SMARTAPP_BUILDTIME_TRANSLATION_VERSION': JSON.stringify(translationVersion)
+      'process.env.CLIENT_BUILDTIME_TRANSLATION_VERSION': JSON.stringify(translationVersion)
     },
     plugins: [
       dotEnv,
@@ -175,7 +175,7 @@ const doReplacesInBundleDir = async (): Promise<void> => {
     ],
     to: [
       (match: string) => {
-        const matchIndex = `${match.replace('__PROCESSENV__', 'SMARTAPP_RUNTIME_').replace(/__$/, '').toUpperCase()}`;
+        const matchIndex = `${match.replace('__PROCESSENV__', 'CLIENT_RUNTIME_').replace(/__$/, '').toUpperCase()}`;
         if (!(matchIndex in process.env)) {
           console.info('  ', matchIndex, 'not defined in .env, skipping replace', match, 'in .html');
           return match;
