@@ -78,7 +78,7 @@
     "start": "concurrently -i --default-input-target 1 -n \"server|build,server|host,client|build,client|host,all|lint\" -c gray,cyan,magenta,green,yellow \"npm:server-build:watch\" \"npm:server-host:watch\" \"npm:client-build:watch\" \"npm:client-host:watch\" \"npm:lint:watch\"",
     "build": "concurrently -n \"server|build,client|build\" -c red,magenta \"npm:server-build\" \"npm:client-build\"",
     "deploy": "node tools/deploy.mts",
-    "tunnel": "dotenv run -q -f server/.env -- cross-replace ngrok http %STPORT% --log=stdout",
+    "tunnel": "dotenv run -q -f server/.env -- cross-replace ngrok http %APISERVER_PORT% --log=stdout",
     "lint": "concurrently -n \"tools|tsc,client|tsc,server|tsc,all|eslint\" -c gray,cyan,blue,yellow \"npm:tools-lint:tsc\" \"npm:client-lint:tsc\" \"npm:server-lint:tsc\" \"npm:lint:eslint\"",
     "lint:eslint": "eslint --color --cache --cache-location node_modules/.cache/eslint/ .",
     "lint:fix": "npm run lint:eslint -- --fix",
@@ -90,10 +90,10 @@
     "client-start": "concurrently -n \"client|build,client|host\" -c magenta,green \"npm:client-build:watch\" \"npm:client-host:watch\"",
     "client-build": "node tools/bundle.ts",
     "client-build:watch": "npm-watch client-build",
-    "client-host": "dotenv run -q -f client/.env -- cross-replace ws --directory client/build --port %SMARTAPP_WEBHARNESS_PORT% --spa index.html",
+    "client-host": "dotenv run -q -f client/.env -- cross-replace ws --directory client/build --port %CLIENTSERVER_PORT% --spa index.html",
     "client-host:watch": "npm-watch client-host",
     "client-lint:tsc": "tsc -p client --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/client.tsbuildinfo",
-    "client-kill": "dotenv run -q -f client/.env -- cross-replace node tools/killPort.ts %SMARTAPP_WEBHARNESS_PORT%",
+    "client-kill": "dotenv run -q -f client/.env -- cross-replace node tools/killPort.ts %CLIENTSERVER_PORT%",
     "server-start": "concurrently -n \"server|build,server|host\" -c gray,cyan \"npm:server-build:watch\" \"npm:server-host:watch\"",
     "server-build": "tsc -p server",
     "server-build:watch": "npm-watch server-build",
@@ -101,7 +101,7 @@
     "server-host:watch": "npm-watch server-host",
     "server-prod": "npm run server-host",
     "server-lint:tsc": "tsc -p server --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/server.tsbuildinfo",
-    "server-kill": "dotenv run -q -f server/.env -- cross-replace node tools/killPort.ts %STPORT%"
+    "server-kill": "dotenv run -q -f server/.env -- cross-replace node tools/killPort.ts %APISERVER_PORT%"
   },
   "browserslist": {
     "production": [

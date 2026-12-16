@@ -1,6 +1,5 @@
-import type {HassEntity} from 'home-assistant-js-websocket';
 import type {IDevice, IResponseLocation, IScene} from 'types/sharedContracts';
-import {domainOf, isMotionSensor, readHaSnapshot, switchDomains} from '../provider/haRegistry';
+import {deviceTypeOf, deviceValueOf, domainOf, isDimmable, readHaSnapshot} from '../provider/haRegistry';
 import readRuleAppsFromHaOperation from './readRuleAppsFromHaOperation';
 
 /**
@@ -11,9 +10,14 @@ import readRuleAppsFromHaOperation from './readRuleAppsFromHaOperation';
 const readLocationFromHaOperation = async (locationId: string): Promise<IResponseLocation> => {
   const {shownAreas, states, areaOf, isListed, label} = await readHaSnapshot();
 
-  const toDevices = (filter: (s: HassEntity) => boolean, toValue: (state: string) => string): IDevice[] => states.flatMap(s => {
-    const roomId = filter(s) && isListed(s.entity_id) ? areaOf(s.entity_id) : null;
-    return roomId ? [{deviceId: s.entity_id, label: label(s), roomId: roomId, value: toValue(s.state)}] : [];
+  const toDevices = (type: ReturnType<typeof deviceTypeOf>): IDevice[] => states.flatMap(s => {
+    const roomId = deviceTypeOf(s) === type && isListed(s.entity_id) ? areaOf(s.entity_id) : null;
+    if (!roomId) {
+      return [];
+    }
+    const device: IDevice = {deviceId: s.entity_id, label: label(s), roomId: roomId, value: deviceValueOf(s)};
+    // switches say whether they dim, so the dashboard only sends levels to those
+    return [type === 'switch' ? {...device, dimmable: isDimmable(s)} : device];
   });
 
   const scenes = states.flatMap((s): IScene[] => {
@@ -25,10 +29,9 @@ const readLocationFromHaOperation = async (locationId: string): Promise<IRespons
     locationId: locationId,
     rooms: shownAreas.map(a => ({roomId: a.area_id, name: a.name})),
     scenes: scenes,
-    // values are already 'on'/'off' (and 'locked'/'unlocked') like SmartThings', apart from motion's
-    switches: toDevices(s => switchDomains.includes(domainOf(s.entity_id)), state => state),
-    locks: toDevices(s => domainOf(s.entity_id) === 'lock', state => state),
-    motion: toDevices(isMotionSensor, state => (state === 'on' ? 'active' : 'inactive')),
+    switches: toDevices('switch'),
+    locks: toDevices('lock'),
+    motion: toDevices('motion'),
     apps: await readRuleAppsFromHaOperation(states)
   };
 };

@@ -7,7 +7,7 @@ const envLocalPath = path.join(serverDir, '.env.local');
 dotenv.config({path: fs.existsSync(envLocalPath) ? envLocalPath : path.join(serverDir, '.env'), quiet: true});
 // eslint-disable-next-line import/order -- after dotenv.config, so modules reading process.env at load see server/.env
 import cors from 'cors';
-import express, {type Request} from 'express';
+import express, {type NextFunction, type Request, type Response} from 'express';
 import {StatusCodes} from 'http-status-codes';
 import type {IDeviceCommand, IResponseLocations, IResponseMeasurements, IRuleComponentType} from 'types/sharedContracts';
 import {isMeasurementType} from './constants/measurements';
@@ -23,6 +23,7 @@ import {startMeasurementRecording} from './operations/recordMeasurementsOperatio
 import {cancelReEnableRuleTimers, reEnableRuleAfterDelay, restoreReEnableRuleTimers} from './operations/reEnableRuleAfterDelayOperation';
 import setHaAutomationEnabledOperation from './operations/setHaAutomationEnabledOperation';
 import {getHaConnection} from './provider/haClient';
+import {startHaEventForwarding} from './provider/haEvents';
 import {haStoreLocationId, readHaSnapshot} from './provider/haRegistry';
 import settings from './provider/settings';
 import sse from './provider/sse';
@@ -167,11 +168,24 @@ server.put('/location/:locationId/rule/:installedAppId/:ruleComponent/:enabled',
  */
 server.get('/events', sse.init);
 
+// a refusal from an operation (bad command, unknown id, ...) is an answer for the caller, not a server fault: send its
+// status and message instead of letting express log the stack and answer 500
+server.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
+  if (!(err instanceof ReturnResultError)) {
+    next(err);
+    return;
+  }
+  // eslint-disable-next-line no-console
+  console.info('Refused', req.method, req.path, 'with status [', err.statusCode, '] message [', err.message, ']');
+  res.status(err.statusCode).send(err.message);
+});
+
 /* Start listening at your defined PORT */
 server.listen(settings.hostPort, settings.hostName, () => {
   // eslint-disable-next-line no-console
   console.log(`Server is up and running at http://${settings.hostName}:${settings.hostPort}`);
   startMeasurementRecording();
+  startHaEventForwarding();
   getHaConnection().then(c => {
     // eslint-disable-next-line no-console
     console.log(`Connected to Home Assistant ${c.haVersion} at ${settings.haUrl}`);

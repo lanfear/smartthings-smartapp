@@ -1,6 +1,6 @@
 import type {HassConfig, HassEntity} from 'home-assistant-js-websocket';
 import type {IHaArea, IHaDevice, IHaEntityEntry} from 'types/homeAssistant';
-import type {Nullable} from 'types/sharedContracts';
+import type {ISseEventType, Nullable} from 'types/sharedContracts';
 import {callHaWs} from './haClient';
 
 // entity domains the dashboard shows as switches, and the binary_sensor device classes it shows as motion sensors
@@ -9,6 +9,9 @@ export const motionDeviceClasses = ['motion', 'occupancy', 'presence'];
 
 export const domainOf = (entityId: string): string => entityId.split('.')[0];
 
+// lights that take a brightness: any color mode but plain on/off (switches and fans never do here)
+export const isDimmable = (state: HassEntity): boolean => domainOf(state.entity_id) === 'light' && ((state.attributes.supported_color_modes as Nullable<string[]> | undefined) ?? []).some(m => m !== 'onoff');
+
 export const isMotionSensor = (state: HassEntity): boolean => domainOf(state.entity_id) === 'binary_sensor' && motionDeviceClasses.includes(state.attributes.device_class ?? '');
 
 // areas left off the dashboard, with every entity in them (compared case-insensitively)
@@ -16,6 +19,25 @@ const hiddenAreaNames = ['invisible'];
 
 // redis key that history recorded from Home Assistant is stored under, in place of a SmartThings location id. it keeps
 // HA series apart from the SmartThings ones the live server still records into the shared redis
+/** which dashboard device list (and SSE event) an entity belongs to, if any */
+export const deviceTypeOf = (state: HassEntity): Nullable<Exclude<ISseEventType, 'rule'>> => (
+  switchDomains.includes(domainOf(state.entity_id)) ? 'switch'
+    : domainOf(state.entity_id) === 'lock' ? 'lock'
+      : isMotionSensor(state) ? 'motion'
+        : null
+);
+
+/**
+ * An entity's state as the dashboard shows it: switches and locks are already 'on'/'off' and 'locked'/'unlocked' like
+ * SmartThings', motion turns 'on'/'off' into 'active'/'inactive'. Anything else (eg. 'unavailable') passes through.
+ */
+export const deviceValueOf = (state: HassEntity): string => {
+  if (!isMotionSensor(state)) {
+    return state.state;
+  }
+  return state.state === 'on' ? 'active' : state.state === 'off' ? 'inactive' : state.state;
+};
+
 export const haStoreLocationId = 'homeassistant';
 
 export interface IHaSnapshot {

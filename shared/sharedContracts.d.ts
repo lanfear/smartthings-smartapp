@@ -41,6 +41,7 @@ export interface IDevice {
   label: string;
   roomId?: string; // unset when the device isn't in a room
   value: string; // switch: 'on' | 'off', lock: 'locked' | 'unlocked', motion: 'active' | 'inactive'
+  dimmable?: boolean; // switches only: whether it takes a level (switchLevel setLevel)
 }
 
 // one room's set of rules - with Home Assistant, an automation made from our blueprint

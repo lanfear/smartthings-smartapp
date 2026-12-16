@@ -17,8 +17,8 @@ if (!process.env.REDIS_SERVER || !process.env.HA_URL || !process.env.HA_TOKEN) {
 const settings: ISettings = {
   localIps: process.env.LOCALIPS?.split(/,\s*/) ?? [],
   environment: (process.env.ENV_TYPE ?? 'dev') as ISettings['environment'],
-  hostName: process.env.STHOST ?? 'localhost',
-  hostPort: parseInt(process.env.STPORT ?? '3001', 10) || 3001, // eslint-disable-line @typescript-eslint/no-magic-numbers
+  hostName: process.env.APISERVER_HOST ?? 'localhost',
+  hostPort: parseInt(process.env.APISERVER_PORT ?? '3001', 10) || 3001, // eslint-disable-line @typescript-eslint/no-magic-numbers
   redisServer: process.env.REDIS_SERVER,
   // Home Assistant base url (eg. http://homeassistant.local:8123), without a trailing slash, and a long-lived access token
   haUrl: process.env.HA_URL.replace(/\/+$/, ''),

@@ -23,10 +23,9 @@ import {
   DashboardCardGrid,
   DashboardCardTitle
 } from '../factories/styleFactory';
-import {useEventSource, useEventSourceListener} from '../providers/EventSourceProvider';
-import {setDeviceDataForLocation, useDeviceData} from '../store/DeviceContextStore';
+import {useDeviceData} from '../store/DeviceContextStore';
 import {useMeasurementHistoryStore, useMeasurementStore} from '../store/MeasurementContextStore';
-import type {IMeasurementReading, ISseEvent, Nullable} from '../types/sharedContracts';
+import type {IMeasurementReading, Nullable} from '../types/sharedContracts';
 import Sparkline from './Sparkline';
 
 // the Climate page's 24h range - same request (and so the same cached response) as that page's default view
@@ -142,26 +141,6 @@ interface ISwitchFloor {
 const SwitchesTile: React.FC = () => {
   const {t} = useTranslation();
   const deviceData = useDeviceData();
-
-  // room tiles keep switch state live while they're on screen - the Home page has none, so it listens itself
-  const eventSource = useEventSource({
-    source: `${process.env.SMARTAPP_BUILDTIME_APIHOST}/events`,
-    enabled: !!deviceData.locationId
-  });
-  useEventSourceListener<ISseEvent>({
-    source: eventSource,
-    event: {
-      name: 'switch',
-      listener: ({data}) => {
-        if (deviceData.switches.some(s => s.deviceId === data.deviceId && s.value !== data.value)) {
-          void setDeviceDataForLocation(deviceData.locationId, {
-            ...deviceData,
-            switches: deviceData.switches.map(s => (s.deviceId === data.deviceId ? {...s, value: data.value} : s))
-          });
-        }
-      }
-    }
-  });
 
   const floors = useMemo(() => {
     // the room list already leaves out the DO NOT USE room - its switches (and any without a room) don't count

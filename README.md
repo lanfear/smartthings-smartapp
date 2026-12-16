@@ -25,8 +25,8 @@ This started as a Samsung SmartThings SmartApp example built on the SmartThings 
 
 ```
 ENV_TYPE=dev|prod
-STHOST=localhost # (empty for *)
-STPORT=SETLOCALPORTNUMBER
+APISERVER_HOST=localhost # (empty for *)
+APISERVER_PORT=SETLOCALPORTNUMBER
 LOCALIPS=192.168.1.1/24,127.0.0.1,::ffff:127.0.0.1,::1 # (your local nets)
 REDIS_SERVER=redis://REDISHOST:6379
 HA_URL=http://HAHOST:8123 # Home Assistant base url
@@ -44,8 +44,9 @@ MEASUREMENT_RETENTION_DAYS=30 # optional, how many days of recorded readings to 
 4) Create a file named `client/.env`
 
 ```
-SMARTAPP_WEBHARNESS_PORT=CLIENTPORT # port the dashboard is served on in development
-SMARTAPP_BUILDTIME_APIHOST=http://localhost:SETLOCALPORTNUMBER # the server's address, as the browser reaches it
+CLIENTSERVER_PORT=CLIENTPORT # port the dashboard is served on in development
+CLIENT_BUILDTIME_APISERVER_URL=http://localhost:SETLOCALPORTNUMBER # the server's address, as the browser reaches it
+CLIENT_RUNTIME_BASEURL= # optional, path prefix when the dashboard is served below the site root (eg. /dashboard)
 ```
 
 5) Continue to the 'Everyday development instructions' below
@@ -76,8 +77,7 @@ The optional tunnel runs in its own console (`npm run tunnel`), so restarting `n
 
 # CAVEATS/CONSIDERATIONS/BUGS
 1) **The node express website is only protected by local ip detection**  This is not considered adequate protection by web security experts.
-2) No live updates yet: the dashboard shows a command's result when Home Assistant reports it right away, and otherwise on reload
-3) Very 'perscriptive' ESLint RuleSet
+2) Very 'perscriptive' ESLint RuleSet
    - I feel that the 'default' ESLint ruleset, while a good start, does not demand enough coding standards and consistent practices, so I leveraged a specific ruleset with which I am familiar that is a lot more explicit.  Relax or tune this as you wish if you do not like the standards that are defined.
 
 # RELEASE/PRODUCTION
