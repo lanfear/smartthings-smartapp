@@ -6,10 +6,9 @@ import {useLocalStorage} from 'usehooks-ts';
 import global from '../constants/global';
 import {createControlGradient, GlassPanel, GlassPill} from '../factories/styleFactory';
 import getRulesFromSummary, {type IRuleIdle, type IRuleRange, type IRuleTransition} from '../operations/getRulesFromSummary';
-import {useEventSource, useEventSourceListener} from '../providers/EventSourceProvider';
-import {getSceneRoomIds, setDeviceDataForLocation, useDeviceData} from '../store/DeviceContextStore';
+import {getSceneRoomIds, useDeviceData} from '../store/DeviceContextStore';
 import type {IActiveControl} from '../types/interfaces';
-import type {DeviceContext, IApp, IDevice, IRuleComponentType, ISseEvent, Nullable} from '../types/sharedContracts';
+import type {DeviceContext, IApp, IDevice, IRuleComponentType, Nullable} from '../types/sharedContracts';
 import Device from './Device';
 import Power from './Power';
 import Rule from './Rule';
@@ -203,68 +202,15 @@ const Room: React.FC<IRoomProps> = ({roomId, isFavoriteRoom, setFavoriteRoom}) =
 
   const lockedDevices = roomSwitches.filter(r => activeRuleControlSwitches.some(did => r.deviceId === did.deviceId));
 
-  const deviceEventSource = useEventSource({
-    source: `${process.env.CLIENT_BUILDTIME_APISERVER_URL}/events`
-  });
-
   const roomParts = room.name.split(' - ');
   const roomName = roomParts.length > 1 ? roomParts[1] : roomParts[0];
   const roomFloor = roomParts.length > 1 ? roomParts[0] : null;
-
-  const handleSwitchDeviceEvent = async (eventData: ISseEvent): Promise<void> => {
-    const targetDevice = roomSwitches.find(s => s.deviceId === eventData.deviceId);
-    if (targetDevice) {
-      targetDevice.value = eventData.value;
-      await setDeviceDataForLocation(deviceData.locationId, {...deviceData});
-    }
-  };
-
-  const handleLockDeviceEvent = async (eventData: ISseEvent): Promise<void> => {
-    const targetDevice = roomLocks.find(s => s.deviceId === eventData.deviceId);
-    if (targetDevice) {
-      targetDevice.value = eventData.value;
-      await setDeviceDataForLocation(deviceData.locationId, {...deviceData});
-    }
-  };
-
-  const handleMotionDeviceEvent = async (eventData: ISseEvent): Promise<void> => {
-    const targetDevice = roomMotion.find(s => s.deviceId === eventData.deviceId);
-    if (targetDevice) {
-      targetDevice.value = eventData.value;
-      await setDeviceDataForLocation(deviceData.locationId, {...deviceData});
-    }
-  };
 
   useEffect(() => {
     if (isFavoriteRoom) {
       domRef.current!.scrollIntoView({behavior: 'smooth'});
     }
   }, [isFavoriteRoom]);
-
-  // TODO: these can probably just go into the store context handler?
-  useEventSourceListener<ISseEvent>({
-    source: deviceEventSource,
-    event: {
-      name: 'lock',
-      listener: ({data}) => handleLockDeviceEvent(data)
-    }
-  });
-
-  useEventSourceListener<ISseEvent>({
-    source: deviceEventSource,
-    event: {
-      name: 'motion',
-      listener: ({data}) => handleMotionDeviceEvent(data)
-    }
-  });
-
-  useEventSourceListener<ISseEvent>({
-    source: deviceEventSource,
-    event: {
-      name: 'switch',
-      listener: ({data}) => handleSwitchDeviceEvent(data)
-    }
-  });
 
   return (
     <RoomCard ref={domRef}>

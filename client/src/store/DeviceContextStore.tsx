@@ -7,7 +7,7 @@ import {create} from 'zustand';
 import type {RouteParams} from '../App';
 import getLocation from '../operations/getLocation';
 import {useEventSource, useEventSourceListener} from '../providers/EventSourceProvider';
-import type {IDevice, IResponseLocation, IRoom, IScene, ISseRuleEvent} from '../types/sharedContracts';
+import type {IDevice, IResponseLocation, IRoom, IScene, ISseEvent, ISseRuleEvent, Nullable} from '../types/sharedContracts';
 import {setLocation, useLocationContextStore} from './LocationContextStore';
 
 export interface IDeviceContextStore {
@@ -81,6 +81,20 @@ export const setDeviceDataForLocation = async (locationId: string, data: IRespon
   await swrMutate(['locationData', locationId], JSON.parse(JSON.stringify(data)) as IResponseLocation, {revalidate: false});
 };
 
+// one device's new value from a live event, applied to the current cache entry (not a component's possibly stale copy,
+// so events arriving close together can't undo each other). A device the location doesn't list is ignored
+const setDeviceValueForLocation = async (locationId: Nullable<string>, list: 'switches' | 'locks' | 'motion', {deviceId, value}: ISseEvent): Promise<void> => {
+  if (!locationId) {
+    return;
+  }
+  await swrMutate<IResponseLocation>(['locationData', locationId], current => {
+    if (!current?.[list].some(d => d.deviceId === deviceId && d.value !== value)) {
+      return current;
+    }
+    return {...current, [list]: current[list].map(d => (d.deviceId === deviceId ? {...d, value} : d))};
+  }, {revalidate: false});
+};
+
 // re-fetches the shared 'locationData' SWR cache entry (e.g. after executing a scene) without subscribing to it -
 // same rationale as setDeviceDataForLocation above
 export const revalidateDeviceDataForLocation = async (locationId: string): Promise<void> => {
@@ -120,6 +134,20 @@ export const useDeviceStore = (): IDeviceContextStore => {
       name: 'rule',
       listener: () => _setDeviceData()
     }
+  });
+
+  // switch, lock and motion changes update that one device
+  useEventSourceListener<ISseEvent>({
+    source: deviceEventSource,
+    event: {name: 'switch', listener: ({data}) => setDeviceValueForLocation(locationId, 'switches', data)}
+  });
+  useEventSourceListener<ISseEvent>({
+    source: deviceEventSource,
+    event: {name: 'lock', listener: ({data}) => setDeviceValueForLocation(locationId, 'locks', data)}
+  });
+  useEventSourceListener<ISseEvent>({
+    source: deviceEventSource,
+    event: {name: 'motion', listener: ({data}) => setDeviceValueForLocation(locationId, 'motion', data)}
   });
 
   const loadDeviceDataFromServer = useCallback(async (): Promise<void> => {
