@@ -13,6 +13,7 @@ import type {IDeviceCommand, IResponseLocations, IResponseMeasurements, IRuleCom
 import {isMeasurementType} from './constants/measurements';
 import ReturnResultError from './exceptions/returnResultError';
 import {localOnlyMiddleware} from './middlewares';
+import {assertDashboardAutomationControllable, assertDashboardControllable} from './operations/assertDashboardControllableOperation';
 import {executeDeviceCommandOnHa, executeSceneOnHa} from './operations/executeHaCommandOperation';
 import getWeatherOperation from './operations/getWeatherOperation';
 import listActivityOperation from './operations/listActivityOperation';
@@ -99,12 +100,14 @@ server.get('/location/:id/activity', async (req, res) => {
 
 /* Activate a scene (an HA scene entity id) */
 server.post('/location/:id/scenes/:sceneId', async (req, res) => {
+  await assertDashboardControllable(req.params.sceneId);
   await executeSceneOnHa(req.params.sceneId);
   res.send();
 });
 
 /* Execute a device command on the HA entity id `deviceId` */
 server.post('/device/:deviceId', async (req, res) => {
+  await assertDashboardControllable(req.params.deviceId);
   await executeDeviceCommandOnHa(req.params.deviceId, req.body as IDeviceCommand);
   res.send();
 });
@@ -122,6 +125,10 @@ server.put('/location/:locationId/rule/:installedAppId/:ruleComponent/:enabled',
     res.send();
     return;
   }
+
+  // checked first, so a refused request leaves any pending timed re-enable alone (the timer itself isn't checked: it
+  // finishes an earlier request)
+  await assertDashboardAutomationControllable(installedAppId);
 
   // any explicit enable/disable supersedes a pending timed re-enable - otherwise an old timer could later re-enable an
   // automation that was since disabled on purpose

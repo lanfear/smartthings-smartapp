@@ -33,6 +33,7 @@ export interface IScene {
   // SmartThings scenes have no rooms - we maintain our own scene-to-room association (see
   // server/provider/sceneRoomStore.ts) and merge it in here
   roomIds: string[];
+  readOnly?: boolean; // set (true) when the DashboardReadOnly label applies: shown, but can't be run
 }
 
 // a switch, lock or motion sensor and its current value of that capability
@@ -42,6 +43,7 @@ export interface IDevice {
   roomId?: string; // unset when the device isn't in a room
   value: string; // switch: 'on' | 'off', lock: 'locked' | 'unlocked', motion: 'active' | 'inactive'
   dimmable?: boolean; // switches only: whether it takes a level (switchLevel setLevel)
+  readOnly?: boolean; // set (true) when the DashboardReadOnly label applies: shown with its state, but not controllable
 }
 
 // one room's set of rules - with Home Assistant, an automation made from our blueprint
@@ -51,6 +53,7 @@ export interface IApp {
   ruleSummary: IRuleSummary;
   // epoch ms when each pending timed pause from the dashboard ends, by rule component ('all' = the whole install)
   reEnableAt: Partial<Record<IRuleComponentType | 'all', number>>;
+  readOnly?: boolean; // set (true) when the DashboardReadOnly label applies: shown, but can't be paused or resumed
 }
 
 export type IRuleComponentType = 'daylight' | 'nightlight' | 'transition' | 'idle';

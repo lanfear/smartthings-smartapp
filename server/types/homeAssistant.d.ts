@@ -11,12 +11,20 @@ export interface IHaArea {
   area_id: string;
   name: string;
   floor_id: Nullable<string>;
+  labels: string[]; // label ids
+}
+
+// config/label_registry/list
+export interface IHaLabel {
+  label_id: string;
+  name: string;
 }
 
 // config/device_registry/list
 export interface IHaDevice {
   id: string;
   area_id: Nullable<string>;
+  labels: string[]; // label ids
 }
 
 // config/entity_registry/list
@@ -29,6 +37,7 @@ export interface IHaEntityEntry {
   entity_category: Nullable<'config' | 'diagnostic'>;
   hidden_by: Nullable<string>;
   disabled_by: Nullable<string>;
+  labels: string[]; // label ids
 }
 
 // a blueprint input, or a section of inputs (which nests its own `input`)
