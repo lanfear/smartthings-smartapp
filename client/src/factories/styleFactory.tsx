@@ -79,9 +79,9 @@ export const ControlIcon = styled.div<{fontSize?: string}>`
   position: absolute;
 `;
 
-export const ControlContainer = styled.button.attrs<{isLinkedActive?: boolean; isLockedActive?: boolean}>(p => ({
-  className: `${p.isLinkedActive ? 'linkedActive' : ''} ${p.isLockedActive ? 'lockedActive' : ''}`
-}))<{isLinkedActive?: boolean; isLockedActive?: boolean; rgb: string}>`
+export const ControlContainer = styled.button.attrs<{isLinkedActive?: boolean; isLockedActive?: boolean; isReadOnly?: boolean}>(p => ({
+  className: `${p.isLinkedActive ? 'linkedActive' : ''} ${p.isLockedActive ? 'lockedActive' : ''} ${p.isReadOnly ? 'readOnly' : ''}`
+}))<{isLinkedActive?: boolean; isLockedActive?: boolean; isReadOnly?: boolean; rgb: string}>`
   height: ${global.measurements.deviceWidth};
   width: ${global.measurements.deviceWidth};
   display: flex;
@@ -125,6 +125,12 @@ export const ControlContainer = styled.button.attrs<{isLinkedActive?: boolean; i
   &:active {
     transform: translateY(0);
     box-shadow: ${global.shadows.tileActive};
+  }
+
+  /* shown, but not controllable from the dashboard */
+  &.readOnly {
+    opacity: 0.75;
+    cursor: default;
   }
 
   &.linkedActive {

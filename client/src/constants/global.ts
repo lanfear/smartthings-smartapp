@@ -5,6 +5,9 @@
 // eslint-disable-next-line @typescript-eslint/no-inferrable-types
 export const showControlCaptions: boolean = true;
 
+// corner icon on tiles that are read-only on the dashboard (the DashboardReadOnly label in Home Assistant)
+export const readOnlyIcon = '🛡️';
+
 const devicesPerRow = 5;
 const deviceWidth = '3.5rem';
 const deviceGridGap = '0.125rem';

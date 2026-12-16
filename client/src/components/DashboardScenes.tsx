@@ -80,7 +80,7 @@ const DashboardScenes: React.FC = () => {
             <DashboardCardActions>
               <DashboardActionButton
                 rgb={global.palette.control.rgb.scene}
-                disabled={executingSceneId === s.sceneId}
+                disabled={executingSceneId === s.sceneId || !!s.readOnly}
                 onClick={() => {
                   void handleExecuteScene(s.sceneId);
                 }}

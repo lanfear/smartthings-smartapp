@@ -1,13 +1,13 @@
 import React from 'react';
 import {useDrag} from 'react-dnd';
-import global, {showControlCaptions} from '../constants/global';
+import global, {readOnlyIcon, showControlCaptions} from '../constants/global';
 import {createDragConfig, IDragAndDropType} from '../factories/dragAndDropFactory';
 import {ControlContainer, ControlIcon, ControlLogo, ControlStatus} from '../factories/styleFactory';
 import type {IActiveControl} from '../types/interfaces';
 import type {IDevice, Nullable} from '../types/sharedContracts';
 
 const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, isLocked, isLinkedActive, isLockedActive}) => {
-  const [collected, drag] = useDrag(() => (createDragConfig(IDragAndDropType.Device, device.deviceId, device.label)));
+  const [collected, drag] = useDrag(() => (createDragConfig(IDragAndDropType.Device, device.deviceId, device.label, !device.readOnly)));
 
   return deviceType === 'Switch' ? (
     <ControlContainer
@@ -15,6 +15,7 @@ const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, is
         drag(node);
       }}
       {...collected}
+      isReadOnly={!!device.readOnly}
       rgb={device.value === 'on' ? isLocked ? `${global.palette.control.rgb.locked}` : `${global.palette.control.rgb.switch}` : `${global.palette.control.rgb.inactive}`}
       onMouseEnter={() => setActiveDevice({name: device.label || device.deviceId, id: device.deviceId})}
       onMouseLeave={() => setActiveDevice(null)}
@@ -32,9 +33,10 @@ const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, is
           {device.value}
         </ControlStatus>
       )}
-      {isLocked && (
+      {(!!isLocked || !!device.readOnly) && (
         <ControlIcon>
-          🔒
+          {isLocked ? '🔒' : ''}
+          {device.readOnly ? readOnlyIcon : ''}
         </ControlIcon>
       )}
     </ControlContainer>
@@ -44,6 +46,7 @@ const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, is
         drag(node);
       }}
       {...collected}
+      isReadOnly={!!device.readOnly}
       rgb={`${global.palette.control.rgb.inactive}`}
       onMouseEnter={() => setActiveDevice({name: device.label || device.deviceId, id: device.deviceId})}
       onMouseLeave={() => setActiveDevice(null)}
@@ -51,6 +54,11 @@ const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, is
       onTouchEnd={() => setActiveDevice(null)}
     >
       {/* <span>{t('dashboard.lock.header.deviceId')}: {device.deviceId}</span> */}
+      {device.readOnly && (
+        <ControlIcon>
+          {readOnlyIcon}
+        </ControlIcon>
+      )}
       <ControlLogo>
         {device.value === 'locked' ? '🔒' : '🔓'}
       </ControlLogo>
@@ -66,6 +74,7 @@ const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, is
         drag(node);
       }}
       {...collected}
+      isReadOnly={!!device.readOnly}
       rgb={device.value === 'active' ? `${global.palette.control.rgb.motion}` : `${global.palette.control.rgb.inactive}`}
       onMouseEnter={() => setActiveDevice({name: device.label || device.deviceId, id: device.deviceId})}
       onMouseLeave={() => setActiveDevice(null)}

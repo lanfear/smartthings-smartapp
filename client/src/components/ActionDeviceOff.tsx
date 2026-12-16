@@ -13,7 +13,8 @@ const ActionDeviceOff: React.FC<IDeviceOffActionProps> = ({words}) => {
     if (item.type === IDragAndDropType.Device) {
       await executeDeviceCommand(item.id, 'switch', 'off');
     } else if (item.type === IDragAndDropType.Power) {
-      const roomSwitches = deviceData.switches.filter(d => d.roomId === item.id);
+      // read-only switches are left alone
+      const roomSwitches = deviceData.switches.filter(d => d.roomId === item.id && !d.readOnly);
       // TODO: this can be a single call if we expose the API properly
       await Promise.all(roomSwitches.map(s => executeDeviceCommand(s.deviceId, 'switch', 'off')));
     }
