@@ -174,7 +174,7 @@ const SwitchesTile: React.FC = () => {
       }
       const row = byFloor.get(floor) ?? {floor: floor, lightsOn: 0, lights: 0, fansOn: 0, fans: 0};
       const on = s.value === 'on';
-      if (isFan(s.label ?? '')) {
+      if (isFan(s.label)) {
         row.fans++;
         row.fansOn += on ? 1 : 0;
       } else {

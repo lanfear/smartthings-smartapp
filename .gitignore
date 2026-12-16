@@ -35,4 +35,10 @@ yarn-error.log*
 # vscode
 .vscode/
 
+# claude (personal; repo is public)
+CLAUDE.local.md
+.claude/settings.local.json
+STATUS.md
+plans/
+
 # config

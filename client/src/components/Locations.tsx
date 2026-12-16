@@ -4,7 +4,8 @@ import {Link} from 'react-router-dom';
 import styled from 'styled-components';
 import global from '../constants/global';
 import {DashboardDataGrid} from '../factories/styleFactory';
-import getLocations, {type IResponseLocations} from '../operations/getLocations';
+import getLocations from '../operations/getLocations';
+import type {IResponseLocations} from '../types/sharedContracts';
 
 const LocationGroup = styled.div`
   display: flex;

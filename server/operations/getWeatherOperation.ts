@@ -1,68 +1,57 @@
-import type {IMeasurementHistoryPoint, IResponseWeather, IWeatherConditions, Nullable} from 'types/sharedContracts';
-import {celsiusToScale, kmhToScale, mmToScale, readCelsius, readKmh, readMm, readNumber, readString} from '../factories/weatherFactory';
+import type {IResponseWeather} from 'types/sharedContracts';
+import {celsiusToScale, kmhToScale, mmToScale} from '../factories/weatherFactory';
+import {haStoreLocationId, readHaSnapshot} from '../provider/haRegistry';
 import weatherStore from '../provider/weatherStore';
 import {clampHistoryHours} from './listMeasurementHistoryOperation';
-import readWeatherFromApiOperation, {type IServiceAttributes} from './readWeatherFromApiOperation';
+import readWeatherFromHaOperation from './readWeatherFromHaOperation';
 
 const msPerHour = 60 * 60 * 1000;
-const forecastHours = 12;
-
-const readTime = (v: IServiceAttributes[string]): Nullable<string> => {
-  const text = readString(v);
-  return text && Number.isFinite(Date.parse(text)) ? text : null;
-};
-
-const toConditions = (weather: IServiceAttributes, airQuality: Nullable<IServiceAttributes>, scale: 'F' | 'C', updatedAt: number): IWeatherConditions => ({
-  phrase: readString(weather.wxPhraseLong) ?? readString(weather.cloudCoverPhrase),
-  temperature: celsiusToScale(readCelsius(weather.temperature), scale),
-  feelsLike: celsiusToScale(readCelsius(weather.temperatureFeelsLike), scale),
-  low: celsiusToScale(readCelsius(weather.dailyOr24hMinTemperature), scale),
-  high: celsiusToScale(readCelsius(weather.dailyOr24hMaxTemperature), scale),
-  humidity: readNumber(weather.relativeHumidity),
-  windSpeed: kmhToScale(readKmh(weather.windSpeed), scale),
-  windGust: kmhToScale(readKmh(weather.windGust), scale),
-  windDirection: readString(weather.windDirectionCardinal),
-  uvIndex: readNumber(weather.uvIndex),
-  uvDescription: readString(weather.uvDescription),
-  airQualityIndex: readNumber(airQuality?.airQualityIndex),
-  sunrise: readTime(weather.sunriseTimeLocal),
-  sunset: readTime(weather.sunsetTimeLocal),
-  updatedAt: updatedAt
-});
-
-// hour N of the forecast is the hour starting N hours after the hour the forecast was issued in
-const toForecast = (forecast: IServiceAttributes, scale: 'F' | 'C', updatedAt: number): IMeasurementHistoryPoint[] => {
-  const issuedHour = Math.floor(updatedAt / msPerHour) * msPerHour;
-  return Array.from({length: forecastHours}, (_, i) => i + 1).flatMap(hour => {
-    const value = celsiusToScale(readCelsius(forecast[`temperatureAmount${hour}Hour`] ?? forecast[`temperature${hour}Hour`]), scale);
-    return value === null ? [] : [{epoch: issuedHour + (hour * msPerHour), value: value}];
-  });
-};
 
 /**
- * Current outdoor conditions, the next hours' forecast and the recorded outdoor temperature for the last `hours` hours
- * (default 24, max MEASUREMENT_RETENTION_DAYS), all in the location's temperature scale.
+ * Current outdoor conditions and forecast from Home Assistant's weather entity, and the outdoor temperature recorded
+ * from it for the last `hours` hours (default 24, max MEASUREMENT_RETENTION_DAYS), all in the location's temperature
+ * scale. locationId only labels the response. Fields the weather entity doesn't report (feels like, AQI, ...) are null.
  */
 const getWeatherOperation = async (locationId: string, hours?: number): Promise<IResponseWeather> => {
   const until = Date.now();
   const since = until - (clampHistoryHours(hours) * msPerHour);
-  const [{temperatureScale: scale, weather, forecast, airQuality}, history, recordingSince] = await Promise.all([
-    readWeatherFromApiOperation(locationId),
-    weatherStore.getPoints(locationId, 'temperature', since),
-    weatherStore.getRecordingSince(locationId)
+  const [weather, history, recordingSince] = await Promise.all([
+    readHaSnapshot().then(readWeatherFromHaOperation),
+    weatherStore.getPoints(haStoreLocationId, 'temperature', since),
+    weatherStore.getRecordingSince(haStoreLocationId)
   ]);
-  const updatedAt = Date.parse(readString(weather?.lastUpdateTime) ?? '');
-  const issuedAt = Number.isFinite(updatedAt) ? updatedAt : until;
+  const scale = weather?.temperatureScale ?? 'F';
 
   return {
     locationId: locationId,
     temperatureUnit: scale,
     speedUnit: scale === 'F' ? 'mph' : 'km/h',
     precipUnit: scale === 'F' ? 'in' : 'mm',
-    current: weather ? toConditions(weather, airQuality, scale, issuedAt) : null,
-    forecast: forecast ? toForecast(forecast, scale, issuedAt) : [],
-    precipNext24h: mmToScale(readMm(forecast?.precip24Hour), scale),
-    snowNext24h: mmToScale(readMm(forecast?.snow24Hour), scale),
+    current: weather
+      ? {
+        phrase: weather.phrase,
+        temperature: celsiusToScale(weather.temperature, scale),
+        feelsLike: null,
+        low: celsiusToScale(weather.low, scale),
+        high: celsiusToScale(weather.high, scale),
+        humidity: weather.humidity,
+        windSpeed: kmhToScale(weather.windSpeed, scale),
+        windGust: kmhToScale(weather.windGust, scale),
+        windDirection: weather.windDirection,
+        uvIndex: weather.uvIndex,
+        uvDescription: null,
+        airQualityIndex: null,
+        sunrise: weather.sunrise,
+        sunset: weather.sunset,
+        updatedAt: Number.isFinite(weather.updatedAt) ? weather.updatedAt : until
+      }
+      : null,
+    forecast: weather?.forecast.flatMap(p => {
+      const value = celsiusToScale(p.value, scale);
+      return value === null ? [] : [{epoch: p.epoch, value: value}];
+    }) ?? [],
+    precipNext24h: mmToScale(weather?.precipNext24h ?? null, scale),
+    snowNext24h: null,
     since: since,
     until: until,
     history: history.flatMap(p => {

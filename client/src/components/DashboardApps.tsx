@@ -32,7 +32,7 @@ const DashboardApps: React.FC = () => {
         {deviceData.locationId}
       </DashboardSubTitle>
       <DashboardCardGrid>
-        {deviceData.apps.sort((a, b) => a.displayName!.localeCompare(b.displayName!)).map(a => (
+        {deviceData.apps.sort((a, b) => a.displayName.localeCompare(b.displayName)).map(a => (
           <DashboardCard key={`apps-${a.installedAppId}`}>
             <DashboardCardTitle>
               {a.displayName}
@@ -40,26 +40,10 @@ const DashboardApps: React.FC = () => {
             <DashboardCardBody>
               <DashboardCardField>
                 <DashboardCardFieldLabel>
-                  {t('dashboard.installedApp.header.appId')}
-                </DashboardCardFieldLabel>
-                <DashboardCardFieldValue>
-                  {a.appId}
-                </DashboardCardFieldValue>
-              </DashboardCardField>
-              <DashboardCardField>
-                <DashboardCardFieldLabel>
                   {t('dashboard.installedApp.header.installedAppId')}
                 </DashboardCardFieldLabel>
                 <DashboardCardFieldValue>
                   {a.installedAppId}
-                </DashboardCardFieldValue>
-              </DashboardCardField>
-              <DashboardCardField>
-                <DashboardCardFieldLabel>
-                  {t('dashboard.installedApp.header.lastUpdatedDate')}
-                </DashboardCardFieldLabel>
-                <DashboardCardFieldValue>
-                  {a.lastUpdatedDate}
                 </DashboardCardFieldValue>
               </DashboardCardField>
             </DashboardCardBody>

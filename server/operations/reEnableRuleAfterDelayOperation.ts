@@ -1,7 +1,7 @@
 import ReturnResultError from '../exceptions/returnResultError';
 import reEnableStore, {type IReEnableEntry} from '../provider/reEnableStore';
 import settings from '../provider/settings';
-import manageRuleApplicationOperation from './manageRuleApplicationOperation';
+import setHaAutomationEnabledOperation from './setHaAutomationEnabledOperation';
 
 /* eslint-disable no-console */
 
@@ -26,7 +26,7 @@ const clearTimers = (locationId: string, installedAppId: string, ruleComponent?:
 };
 
 const fireReEnable = async (entry: IReEnableEntry): Promise<void> => {
-  const {locationId, installedAppId, ruleComponent, reEnableAt} = entry;
+  const {installedAppId, ruleComponent, reEnableAt} = entry;
   // skip if this re-enable was cancelled or replaced since the timer started (possibly by the other server sharing Redis)
   const current = (await reEnableStore.listForApp(installedAppId)).find(e => e.ruleComponent === ruleComponent);
   if (current?.reEnableAt !== reEnableAt) {
@@ -34,7 +34,8 @@ const fireReEnable = async (entry: IReEnableEntry): Promise<void> => {
     return;
   }
   await reEnableStore.remove(installedAppId, ruleComponent);
-  await manageRuleApplicationOperation(locationId, installedAppId, ruleComponent, false);
+  // only whole apps ('all') are paused now: the rule app's HA automation
+  await setHaAutomationEnabledOperation(installedAppId, true);
 };
 
 const scheduleTimer = (entry: IReEnableEntry): void => {

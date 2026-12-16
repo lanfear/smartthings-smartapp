@@ -40,6 +40,8 @@ RULE_CLIENT_SECRET=SEENEXTSTEP
 LOCALIPS=192.168.1.1/24,127.0.0.1,::ffff:127.0.0.1,::1 # (your local nets)
 LOGGING_EVENTS_ENABLED=false # or true
 REDIS_SERVER=LOCALREDISPORT # TODO: document redis setup
+HA_URL=http://HAHOST:8123 # Home Assistant base url
+HA_TOKEN=SEEHATOKEN # Home Assistant long-lived access token
 MEASUREMENT_POLL_MINUTES=5 # optional, how often temperature/humidity readings are recorded for history graphs (0 disables)
 MEASUREMENT_RETENTION_DAYS=30 # optional, how many days of recorded readings to keep in redis
 ```
@@ -47,6 +49,8 @@ MEASUREMENT_RETENTION_DAYS=30 # optional, how many days of recorded readings to 
 > Replace in `SETLOCALPORTNUMBER` with a local port of your choosing (suggest anything 5000-64000).
 
 > Replace `LOCALIPLIST` with a comma-separated list of IPV4, IPV6 and CIDR-Range addresses (i.e. `192.168.1.0/28,127.0.0.1,::ffff:127.0.0.1,::1`)
+
+> Replace `SEEHATOKEN` with a long-lived access token: in Home Assistant open your profile, then the **Security** tab, and create one under **Long-lived access tokens**. The server uses it to read Home Assistant's devices and states.
 
 1) [Setup The App In Samsung Developer Portal](doc/APPSETUP.md)
    1) Setup a Samsung PWT (TODO: document this process)

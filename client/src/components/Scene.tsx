@@ -9,12 +9,12 @@ import type {IScene} from '../types/sharedContracts';
 
 const Scene: React.FC<ISceneProps> = ({scene, locationId}) => {
   const [executing, setExecuting] = useState(false);
-  const [collected, drag] = useDrag(() => (createDragConfig(IDragAndDropType.Scene, scene.sceneId!, scene.sceneName!)));
+  const [collected, drag] = useDrag(() => (createDragConfig(IDragAndDropType.Scene, scene.sceneId, scene.sceneName)));
 
   const handleExecute = async (): Promise<void> => {
     setExecuting(true);
     try {
-      await executeScene(locationId, scene.sceneId!);
+      await executeScene(locationId, scene.sceneId);
       await revalidateDeviceDataForLocation(locationId);
     } finally {
       setExecuting(false);

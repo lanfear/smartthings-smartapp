@@ -17,9 +17,6 @@
       "header": {
         "sceneName": "Scene Name",
         "sceneId": "Scene ID",
-        "createdBy": "Created By",
-        "createdDate": "Created Date",
-        "lastExecutedDate": "Last Executed",
         "rooms": "Rooms"
       },
       "action": {
@@ -100,9 +97,7 @@
       "sectionName": "Installed Apps",
       "header": {
         "name": "Name",
-        "appId": "App ID",
-        "installedAppId": "Installed App ID",
-        "lastUpdatedDate": "Last Updated"
+        "installedAppId": "Installed App ID"
       }
     },
     "climate": {

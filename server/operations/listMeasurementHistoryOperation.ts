@@ -1,8 +1,9 @@
 import type {IMeasurementHistoryPoint, IMeasurementOfflineInterval, IMeasurementType, IResponseMeasurementHistory} from 'types/sharedContracts';
 import measurementSettings from '../constants/measurements';
+import {haStoreLocationId} from '../provider/haRegistry';
 import measurementStore, {type IHealthHistory} from '../provider/measurementStore';
 import settings from '../provider/settings';
-import listMeasurementDevicesFromApiOperation from './listMeasurementDevicesFromApiOperation';
+import listMeasurementEntitiesFromHaOperation from './listMeasurementEntitiesFromHaOperation';
 
 const msPerMinute = 60 * 1000;
 const msPerHour = 60 * msPerMinute;
@@ -56,8 +57,9 @@ const toOfflineIntervals = ({stateAtSince, changes}: IHealthHistory, since: numb
 };
 
 /**
- * Recorded history of the measurement for the last `hours` hours, one series per device component in the location.
- * Labels/units come from a single live device list call, points from redis.
+ * Recorded history of the measurement for the last `hours` hours, one series per Home Assistant entity reporting it
+ * (device + entity, see listMeasurementEntitiesFromHaOperation.ts). Labels/units come from HA's current states, points
+ * from redis, under the HA store key - locationId only labels the response.
  */
 const listMeasurementHistoryOperation = async (locationId: string, measurement: IMeasurementType, options: IMeasurementHistoryOptions = {}): Promise<IResponseMeasurementHistory> => {
   const {deviceIds = [], bucketMinutes = 0} = options;
@@ -65,28 +67,27 @@ const listMeasurementHistoryOperation = async (locationId: string, measurement: 
   const until = Date.now();
   const since = until - (clampHistoryHours(options.hours) * msPerHour);
 
-  const deviceComponents = (await listMeasurementDevicesFromApiOperation(locationId, measurement))
-    .filter(dc => !deviceIds.length || deviceIds.includes(dc.device.deviceId));
+  const entities = (await listMeasurementEntitiesFromHaOperation(measurement))
+    .filter(e => !deviceIds.length || deviceIds.includes(e.deviceId));
 
-  // health is per device - fetch it once even when several of a device's components are in the list
-  const deviceIdList = [...new Set(deviceComponents.map(dc => dc.device.deviceId))];
+  // health is per device - fetch it once even when several of a device's entities are in the list
+  const deviceIdList = [...new Set(entities.map(e => e.deviceId))];
   const offlineByDevice = new Map(await Promise.all(deviceIdList.map(async id => [
     id,
-    toOfflineIntervals(await measurementStore.getHealthHistory(locationId, id, since), since)
+    toOfflineIntervals(await measurementStore.getHealthHistory(haStoreLocationId, id, since), since)
   ] as const)));
 
-  const series = await Promise.all(deviceComponents.map(async ({device, component, label, componentLabel, state}) => {
-    const offline = offlineByDevice.get(device.deviceId) ?? [];
+  const series = await Promise.all(entities.map(async ({deviceId, componentId, label, roomId, unit}) => {
+    const offline = offlineByDevice.get(deviceId) ?? [];
     const offlineAtSince = offline.some(o => o.from <= since && (o.to === null || o.to > since));
     return {
-      deviceId: device.deviceId,
-      componentId: component.id,
+      deviceId: deviceId,
+      componentId: componentId,
       label: label,
-      ...(componentLabel ? {componentLabel} : {}),
-      roomId: device.roomId,
-      unit: state?.unit ?? null,
-      points: bucketPoints(await measurementStore.getPoints(locationId, measurement, device.deviceId, component.id, since), bucketMs),
-      leadIn: offlineAtSince ? null : await measurementStore.getLastPointBefore(locationId, measurement, device.deviceId, component.id, since),
+      ...(roomId ? {roomId} : {}),
+      unit: unit,
+      points: bucketPoints(await measurementStore.getPoints(haStoreLocationId, measurement, deviceId, componentId, since), bucketMs),
+      leadIn: offlineAtSince ? null : await measurementStore.getLastPointBefore(haStoreLocationId, measurement, deviceId, componentId, since),
       offline: offline
     };
   }));

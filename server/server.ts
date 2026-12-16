@@ -6,26 +6,25 @@ import * as dotenv from 'dotenv';
 const serverDir = path.resolve(__dirname, '..');
 const envLocalPath = path.join(serverDir, '.env.local');
 dotenv.config({path: fs.existsSync(envLocalPath) ? envLocalPath : path.join(serverDir, '.env'), quiet: true});
-import type {Device, Command, RuleRequest} from '@smartthings/core-sdk';
+import type {Command, RuleRequest} from '@smartthings/core-sdk';
 import cors from 'cors';
 import express, {type Request} from 'express';
 import {StatusCodes} from 'http-status-codes';
-import type {IResponseApps, IResponseLocation, IResponseMeasurements, IRule, IRuleComponentType, ISseRuleEvent} from 'types/sharedContracts';
+import type {IResponseLocations, IResponseMeasurements, IRuleComponentType} from 'types/sharedContracts';
 import {isMeasurementType} from './constants/measurements';
 import ReturnResultError from './exceptions/returnResultError';
-import {generateRuleAppKey} from './factories/ruleFactory';
 import {localOnlyMiddleware} from './middlewares';
-import classifyRulesOperation from './operations/classifyRulesOperation';
 import deleteRuleOperation from './operations/deleteRuleOperation';
+import {executeDeviceCommandOnHa, executeSceneOnHa} from './operations/executeHaCommandOperation';
 import getWeatherOperation from './operations/getWeatherOperation';
 import listActivityOperation from './operations/listActivityOperation';
+import {listMeasurementReadingsFromHaOperation} from './operations/listMeasurementEntitiesFromHaOperation';
 import listMeasurementHistoryOperation from './operations/listMeasurementHistoryOperation';
-import listMeasurementReadingsFromApiOperation from './operations/listMeasurementReadingsFromApiOperation';
-import manageRuleApplicationOperation from './operations/manageRuleApplicationOperation';
+import readLocationFromHaOperation from './operations/readLocationFromHaOperation';
 import {startMeasurementRecording} from './operations/recordMeasurementsOperation';
 import {cancelReEnableRuleTimers, reEnableRuleAfterDelay, restoreReEnableRuleTimers} from './operations/reEnableRuleAfterDelayOperation';
-import reEnableStore from './provider/reEnableStore';
-import ruleStore from './provider/ruleStore';
+import setHaAutomationEnabledOperation from './operations/setHaAutomationEnabledOperation';
+import {getHaConnection} from './provider/haClient';
 import sceneRoomStore from './provider/sceneRoomStore';
 import settings from './provider/settings';
 import {listInstalledApps} from './provider/smartAppContextStore';
@@ -59,58 +58,13 @@ server.get('/app', async (_, res) => {
 });
 
 server.get('/locations', async (req, res) => {
-  res.json(await getSmartThingsClient().locations.list());
+  const locations: IResponseLocations = (await getSmartThingsClient().locations.list()).map(l => ({locationId: l.locationId, name: l.name}));
+  res.json(locations);
 });
 
+/* The location's rooms, devices, scenes and rule apps - from Home Assistant (see operations/readLocationFromHaOperation.ts) */
 server.get('/location/:id', async (req, res) => {
-  const client = getSmartThingsClient();
-  const rooms = await client.rooms.list(req.params.id);
-  const sceneRoomMap = await sceneRoomStore.get(req.params.id);
-  const scenes = (await client.scenes.list({locationId: [req.params.id]})).map(s => ({...s, roomIds: sceneRoomMap[s.sceneId!] ?? []}));
-  const switches = await Promise.all((await client.devices.list({locationId: [req.params.id], capability: 'switch'})).map(async it => {
-    const state = await client.devices.getCapabilityStatus(it.deviceId, 'main', 'switch');
-    (it as DeviceState).value = state.switch.value as string;
-    return it as DeviceState;
-  }));
-  const locks = await Promise.all((await client.devices.list({locationId: [req.params.id], capability: 'lock'})).map(async it => {
-    const state = await client.devices.getCapabilityStatus(it.deviceId, 'main', 'lock');
-    (it as DeviceState).value = state.lock.value as string;
-    return it as DeviceState;
-  }));
-  const motion = await Promise.all((await client.devices.list({locationId: [req.params.id], capability: 'motionSensor'})).map(async it => {
-    const state = await client.devices.getCapabilityStatus(it.deviceId, 'main', 'motionSensor');
-    (it as DeviceState).value = state.motion.value as string;
-    return it as DeviceState;
-  }));
-  const installedApps = await client.installedApps.list({locationId: [req.params.id]});
-  const storedRulesByApp = new Map(await Promise.all(installedApps.map(async a => [a.installedAppId, await ruleStore.get(a.installedAppId)] as const)));
-  const smartThingsRules = await client.rules.list(req.params.id);
-  // cross-reference rules against the installs, to spot stale duplicates / orphans (see IRuleHealthStatus)
-  const {healthByRuleId, missingRuleIdsByApp} = classifyRulesOperation(smartThingsRules, installedApps, storedRulesByApp);
-  // only installs with saved rule data are rule SmartApp installs - the control app and anything else is left out
-  const reEnables = await reEnableStore.list();
-  const apps: IResponseApps = installedApps.flatMap(a => {
-    const stored = storedRulesByApp.get(a.installedAppId);
-    const reEnableAt = Object.fromEntries(reEnables.filter(r => r.installedAppId === a.installedAppId).map(r => [r.ruleComponent, r.reEnableAt]));
-    return stored ? [{...a, ruleSummary: stored.newRuleSummary, missingRuleIds: missingRuleIdsByApp.get(a.installedAppId) ?? [], reEnableAt: reEnableAt}] : [];
-  });
-  const rules = smartThingsRules.map(r => {
-    const linkedInstalledApp = apps.find(a => a.ruleSummary.ruleIds.find(rid => rid === r.id));
-    return {...r, dateCreated: new Date(r.dateCreated), dateUpdated: new Date(r.dateUpdated), ruleSummary: linkedInstalledApp?.ruleSummary, health: healthByRuleId.get(r.id)} as IRule;
-  });
-
-  const response: IResponseLocation = {
-    locationId: req.params.id,
-    rooms: rooms,
-    scenes: scenes,
-    switches: switches,
-    locks: locks,
-    motion: motion,
-    rules: rules,
-    apps: apps
-  };
-
-  res.json(response);
+  res.json(await readLocationFromHaOperation(req.params.id));
 });
 
 /* Current readings of a measurement (temperature | humidity | battery) from every device in the location that reports it */
@@ -123,7 +77,7 @@ server.get('/location/:id/measurements/:measurement', async (req, res) => {
   const response: IResponseMeasurements = {
     locationId: id,
     measurement: measurement,
-    readings: await listMeasurementReadingsFromApiOperation(id, measurement)
+    readings: await listMeasurementReadingsFromHaOperation(measurement)
   };
   res.json(response);
 });
@@ -163,10 +117,10 @@ server.get('/location/:id/activity', async (req, res) => {
   res.json(await listActivityOperation(req.params.id, Number(req.query.hours)));
 });
 
-/* Execute a scene */
+/* Activate a scene (an HA scene entity id) */
 server.post('/location/:id/scenes/:sceneId', async (req, res) => {
-  const result = await getSmartThingsClient().scenes.execute(req.params.sceneId);
-  res.send(result);
+  await executeSceneOnHa(req.params.sceneId);
+  res.send();
 });
 
 /* Associate a scene with (zero or more of) our own rooms - SmartThings has no concept of this itself */
@@ -175,22 +129,33 @@ server.put('/location/:locationId/scenes/:sceneId/rooms', async (req: Request<{l
   res.send();
 });
 
-/* Execute a device command */
+/* Execute a device command: a SmartThings-shaped command, run on the HA entity id `deviceId` */
 server.post('/device/:deviceId', async (req, res) => {
-  const result = await getSmartThingsClient().devices.executeCommand(req.params.deviceId, req.body as Command);
-  res.send(result);
+  await executeDeviceCommandOnHa(req.params.deviceId, req.body as Command);
+  res.send();
 });
 
-/* Enable/Disable a rule component */
+/*
+ * Enable/Disable a rule app: its HA automation, turned on or off. With Home Assistant only the whole app ('all') can be
+ * paused, not a single rule component. A disable may carry `reEnable` (hours, minutes in dev) to turn it back on later
+ */
 server.put('/location/:locationId/rule/:installedAppId/:ruleComponent/:enabled', async (req: Request<{locationId: string; installedAppId: string; ruleComponent: IRuleComponentType | 'all'; enabled: string}>, res) => {
-  // any explicit enable/disable supersedes a pending timed re-enable of the same rule component - otherwise an old timer
-  // could later re-enable a rule that was since disabled on purpose
   const {locationId, installedAppId, ruleComponent} = req.params;
+  const enabled = req.params.enabled !== 'false';
+  if (ruleComponent !== 'all') {
+    res.statusCode = StatusCodes.BAD_REQUEST;
+    res.statusMessage = 'Only the whole rule app can be enabled or disabled';
+    res.send();
+    return;
+  }
+
+  // any explicit enable/disable supersedes a pending timed re-enable - otherwise an old timer could later re-enable an
+  // automation that was since disabled on purpose
   await cancelReEnableRuleTimers(locationId, installedAppId, ruleComponent);
 
-  // saved before the rules change, so the dashboards reloading on the resulting 'rule' event already see the resume time
-  const reEnableDelay = (req.body as {reEnable?: number}).reEnable ?? 0;
-  const hasReEnable = req.params.enabled === 'false' && reEnableDelay > 0;
+  // saved before the automation changes, so the dashboards reloading on the resulting 'rule' event already see the resume time
+  const reEnableDelay = (req.body as {reEnable?: number} | undefined)?.reEnable ?? 0;
+  const hasReEnable = !enabled && reEnableDelay > 0;
   if (hasReEnable) {
     // eslint-disable-next-line no-console
     console.info('Starting re-enable timer from delay value of [', reEnableDelay, ']');
@@ -198,20 +163,16 @@ server.put('/location/:locationId/rule/:installedAppId/:ruleComponent/:enabled',
   }
 
   try {
-    await manageRuleApplicationOperation(locationId, installedAppId, ruleComponent, req.params.enabled === 'false');
+    await setHaAutomationEnabledOperation(installedAppId, enabled);
   } catch (e) {
     if (e instanceof ReturnResultError) {
       // eslint-disable-next-line no-console
-      console.info('Early return from manageRuleApplicationOperation with status [', e.statusCode, '] message [', e.message, ']');
+      console.info('Early return from setHaAutomationEnabledOperation with status [', e.statusCode, '] message [', e.message, ']');
       if (hasReEnable && e.statusCode === Number(StatusCodes.NOT_MODIFIED)) {
-        // already paused: keep the new resume time, and tell dashboards since no rule change will
-        const stored = await ruleStore.get(installedAppId);
-        if (stored) {
-          const event: ISseRuleEvent = {appId: generateRuleAppKey(installedAppId), ruleSummary: stored.newRuleSummary};
-          sse.send(JSON.stringify(event), 'rule');
-        }
+        // already off: keep the new resume time, and tell dashboards since no automation change will
+        sse.send(JSON.stringify({appId: installedAppId}), 'rule');
       } else if (hasReEnable) {
-        // nothing was paused, so there's nothing to resume
+        // nothing was turned off, so there's nothing to resume
         await cancelReEnableRuleTimers(locationId, installedAppId, ruleComponent);
       }
       res.statusCode = e.statusCode;
@@ -250,12 +211,17 @@ server.listen(settings.hostPort, settings.hostName, () => {
   // eslint-disable-next-line no-console
   console.log(`Server is up and running at http://${settings.hostName}:${settings.hostPort}`);
   startMeasurementRecording();
+  getHaConnection().then(c => {
+    // eslint-disable-next-line no-console
+    console.log(`Connected to Home Assistant ${c.haVersion} at ${settings.haUrl}`);
+  }).catch((e: unknown) => {
+    // eslint-disable-next-line no-console
+    console.error('Home Assistant connection failed', e);
+  });
   restoreReEnableRuleTimers().catch((e: unknown) => {
     // eslint-disable-next-line no-console
     console.error('Restoring pending timed re-enables failed', e);
   });
 });
-
-export type DeviceState = Device & {value: string};
 
 export default server;

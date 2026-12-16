@@ -23,5 +23,9 @@
 			"editor.defaultFormatter": "dbaeumer.vscode-eslint"
 		},
 		"typescript.tsserver.watchOptions": {},
+		// Home Assistant blueprint tag; must live here, not .vscode/settings.json, when opened as a workspace
+		"yaml.customTags": [
+			"!input scalar"
+		],
 	}
 }

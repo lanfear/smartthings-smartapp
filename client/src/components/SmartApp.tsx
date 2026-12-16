@@ -7,7 +7,7 @@ import type {IActiveControl} from '../types/interfaces';
 import type {IApp, Nullable} from '../types/sharedContracts';
 
 const SmartApp: React.FC<ISmartAppProps> = ({app, isRuleEnabled, setActiveDevice}) => {
-  const [collected, drag] = useDrag(() => (createDragConfig(IDragAndDropType.App, app.installedAppId, app.displayName!)));
+  const [collected, drag] = useDrag(() => (createDragConfig(IDragAndDropType.App, app.installedAppId, app.displayName)));
 
   return (
     <ControlContainer
@@ -16,9 +16,9 @@ const SmartApp: React.FC<ISmartAppProps> = ({app, isRuleEnabled, setActiveDevice
       }}
       {...collected}
       rgb={isRuleEnabled ? `${global.palette.control.rgb.app}` : `${global.palette.control.rgb.inactive}`}
-      onMouseEnter={() => setActiveDevice({name: app.displayName!, id: app.installedAppId})}
+      onMouseEnter={() => setActiveDevice({name: app.displayName, id: app.installedAppId})}
       onMouseLeave={() => setActiveDevice(null)}
-      onTouchStart={() => setActiveDevice({name: app.displayName!, id: app.installedAppId})}
+      onTouchStart={() => setActiveDevice({name: app.displayName, id: app.installedAppId})}
       onTouchEnd={() => setActiveDevice(null)}
     >
       <ControlLogo>

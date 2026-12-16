@@ -1,5 +1,4 @@
 // src/theme-context.js
-import type {Device, Room as IRoom, SceneSummary} from '@smartthings/core-sdk';
 import {deepEqual} from 'fast-equals';
 import {useCallback, useEffect} from 'react';
 import {useParams} from 'react-router-dom';
@@ -8,7 +7,7 @@ import {create} from 'zustand';
 import type {RouteParams} from '../App';
 import getLocation from '../operations/getLocation';
 import {useEventSource, useEventSourceListener} from '../providers/EventSourceProvider';
-import type {IResponseLocation, IScene, ISseRuleEvent} from '../types/sharedContracts';
+import type {IDevice, IResponseLocation, IRoom, IScene, ISseRuleEvent} from '../types/sharedContracts';
 import {setLocation, useLocationContextStore} from './LocationContextStore';
 
 export interface IDeviceContextStore {
@@ -34,20 +33,20 @@ const initialDeviceData: IResponseLocation = {
 };
 
 const sortRoom = (r: IRoom, l: IRoom): 1 | -1 | 0 => {
-  const rName = r.name?.toUpperCase() ?? ''; // ignore upper and lowercase
-  const lName = l.name?.toUpperCase() ?? ''; // ignore upper and lowercase
+  const rName = r.name.toUpperCase(); // ignore upper and lowercase
+  const lName = l.name.toUpperCase(); // ignore upper and lowercase
   return rName < lName ? -1 : rName > lName ? 1 : 0;
 };
 
-const sortLabel = (r: Device, l: Device): 1 | -1 | 0 => {
-  const rName = r.label?.toUpperCase() ?? ''; // ignore upper and lowercase
-  const lName = l.label?.toUpperCase() ?? ''; // ignore upper and lowercase
+const sortLabel = (r: IDevice, l: IDevice): 1 | -1 | 0 => {
+  const rName = r.label.toUpperCase(); // ignore upper and lowercase
+  const lName = l.label.toUpperCase(); // ignore upper and lowercase
   return rName < lName ? -1 : rName > lName ? 1 : 0;
 };
 
-const sortScene = (r: SceneSummary, l: SceneSummary): 1 | -1 | 0 => {
-  const rName = r.sceneName?.toUpperCase() ?? ''; // ignore upper and lowercase
-  const lName = l.sceneName?.toUpperCase() ?? ''; // ignore upper and lowercase
+const sortScene = (r: IScene, l: IScene): 1 | -1 | 0 => {
+  const rName = r.sceneName.toUpperCase(); // ignore upper and lowercase
+  const lName = l.sceneName.toUpperCase(); // ignore upper and lowercase
   return rName < lName ? -1 : rName > lName ? 1 : 0;
 };
 
@@ -58,7 +57,7 @@ const getDeviceDataFromServer = async (locationId: string): Promise<IResponseLoc
   }
 
   const locationData = await getLocation(locationId);
-  locationData.rooms = locationData.rooms.sort(sortRoom).filter(r => !filteredRooms.includes(r.name!));
+  locationData.rooms = locationData.rooms.sort(sortRoom).filter(r => !filteredRooms.includes(r.name));
   locationData.scenes = locationData.scenes.sort(sortScene);
   locationData.switches = locationData.switches.sort(sortLabel);
   locationData.locks = locationData.locks.sort(sortLabel);
@@ -83,8 +82,8 @@ export const setDeviceDataForLocation = async (locationId: string, data: IRespon
   await swrMutate(['locationData', locationId], JSON.parse(JSON.stringify(data)) as IResponseLocation, {revalidate: false});
 };
 
-// re-fetches the shared 'locationData' SWR cache entry (e.g. after executing a scene, to pick up its updated
-// lastExecutedDate) without subscribing to it - same rationale as setDeviceDataForLocation above
+// re-fetches the shared 'locationData' SWR cache entry (e.g. after executing a scene) without subscribing to it -
+// same rationale as setDeviceDataForLocation above
 export const revalidateDeviceDataForLocation = async (locationId: string): Promise<void> => {
   await swrMutate(['locationData', locationId]);
 };

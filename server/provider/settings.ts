@@ -13,6 +13,8 @@ interface ISettings {
   ruleClientId: string;
   ruleClientSecret: string;
   apiToken: string;
+  haUrl: string;
+  haToken: string;
   dataDirectory: string;
   dataRuleSet: string;
   localesDirectory: string;
@@ -24,6 +26,7 @@ interface ISettings {
 if (!process.env.CONTROL_APP_ID || !process.env.CONTROL_CLIENT_ID || !process.env.CONTROL_CLIENT_SECRET
     || !process.env.RULE_APP_ID || !process.env.RULE_CLIENT_ID || !process.env.RULE_CLIENT_SECRET
 || !process.env.API_TOKEN || !process.env.REDIS_SERVER
+|| !process.env.HA_URL || !process.env.HA_TOKEN
 ) {
   throw new Error('One or more required environment variables are not set.');
 }
@@ -41,6 +44,9 @@ const settings: ISettings = {
   ruleClientId: process.env.RULE_CLIENT_ID,
   ruleClientSecret: process.env.RULE_CLIENT_SECRET,
   apiToken: process.env.API_TOKEN,
+  // Home Assistant base url (eg. http://homeassistant.local:8123), without a trailing slash, and a long-lived access token
+  haUrl: process.env.HA_URL.replace(/\/+$/, ''),
+  haToken: process.env.HA_TOKEN,
   dataDirectory: process.env.DATA_DIRECTORY ?? 'data',
   dataRuleSet: process.env.DATA_RULESET ?? 'rules.json',
   // server/locales, resolved from the compiled server/build/provider/settings.js so it works from any cwd

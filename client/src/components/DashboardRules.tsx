@@ -170,7 +170,7 @@ const DashboardRules: React.FC = () => {
         deviceData.locks.filter(d => ruleDeviceIds.includes(d.deviceId))));
     const matchedIds = matchingDevices.map(d => d.deviceId);
     const missingIds = Array.from(ruleDeviceIds.filter(id => !matchedIds.includes(id)));
-    return matchingDevices.map(d => d.label!).concat(missingIds.map(id => `missing device ${id}`));
+    return matchingDevices.map(d => d.label).concat(missingIds.map(id => `missing device ${id}`));
   };
 
   const deleteRule = async (location: string, ruleId: string): Promise<void> => {
