@@ -34,6 +34,7 @@ export interface IScene {
   // server/provider/sceneRoomStore.ts) and merge it in here
   roomIds: string[];
   readOnly?: boolean; // set (true) when the DashboardReadOnly label applies: shown, but can't be run
+  holiday?: boolean; // set (true) when the Holiday label applies
 }
 
 // a switch, lock or motion sensor and its current value of that capability
@@ -44,6 +45,7 @@ export interface IDevice {
   value: string; // switch: 'on' | 'off', lock: 'locked' | 'unlocked', motion: 'active' | 'inactive'
   dimmable?: boolean; // switches only: whether it takes a level (switchLevel setLevel)
   readOnly?: boolean; // set (true) when the DashboardReadOnly label applies: shown with its state, but not controllable
+  holiday?: boolean; // set (true) when the Holiday label applies
 }
 
 // one room's set of rules - with Home Assistant, an automation made from our blueprint
@@ -54,6 +56,7 @@ export interface IApp {
   // epoch ms when each pending timed pause from the dashboard ends, by rule component ('all' = the whole install)
   reEnableAt: Partial<Record<IRuleComponentType | 'all', number>>;
   readOnly?: boolean; // set (true) when the DashboardReadOnly label applies: shown, but can't be paused or resumed
+  holiday?: boolean; // set (true) when the Holiday label applies
 }
 
 export type IRuleComponentType = 'daylight' | 'nightlight' | 'transition' | 'idle';

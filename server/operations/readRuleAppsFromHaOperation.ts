@@ -1,7 +1,7 @@
 import type {IHaAutomationConfig, IHaBlueprintInput, IHaBlueprintList, IHaDuration} from 'types/homeAssistant';
 import type {DeviceContext, IApp, IIntervalUnit, IRuleSummary, IRuleSwitchLevelInfo} from 'types/sharedContracts';
 import {callHaRest, callHaWs} from '../provider/haClient';
-import type {IHaSnapshot} from '../provider/haRegistry';
+import {withLabelFlags, type IHaSnapshot} from '../provider/haRegistry';
 import reEnableStore from '../provider/reEnableStore';
 
 // our blueprint, recognised by its source_url, so it's found whatever path it was imported to in HA
@@ -43,7 +43,8 @@ const asEntityIds = (value: unknown): string[] => (Array.isArray(value) ? value.
  * built from its blueprint inputs (the stored ones over the blueprint's defaults). An automation that is turned off
  * shows as all of its rules paused.
  */
-const readRuleAppsFromHaOperation = async ({states, isListed, isReadOnly}: Pick<IHaSnapshot, 'states' | 'isListed' | 'isReadOnly'>): Promise<IApp[]> => {
+const readRuleAppsFromHaOperation = async (snapshot: Pick<IHaSnapshot, 'states' | 'isListed' | 'isReadOnly' | 'isHoliday'>): Promise<IApp[]> => {
+  const {states, isListed} = snapshot;
   const blueprints = await callHaWs<IHaBlueprintList>({type: 'blueprint/list', domain: 'automation'});
   const defaultsByPath = new Map(Object.entries(blueprints)
     .filter(([, b]) => b.metadata?.source_url?.endsWith(`/${ruleBlueprintFileName}`))
@@ -127,7 +128,7 @@ const readRuleAppsFromHaOperation = async ({states, isListed, isReadOnly}: Pick<
     // displayName is the entity's name (falling back to the alias): a name set on the entity in HA overrides the alias
     const reEnableAt = Object.fromEntries(reEnables.filter(r => r.installedAppId === config.id).map(r => [r.ruleComponent, r.reEnableAt]));
     const app: IApp = {installedAppId: config.id, displayName: label(entity.entity_id), ruleSummary: ruleSummary, reEnableAt: reEnableAt};
-    return [isReadOnly(entity.entity_id) ? {...app, readOnly: true} : app];
+    return [withLabelFlags(snapshot, app, entity.entity_id)];
   });
 };
 

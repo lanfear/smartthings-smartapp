@@ -21,6 +21,8 @@ const hiddenAreaNames = ['invisible'];
 // they apply to everything beneath it; hidden wins over read-only. No label means shown as usual
 const hiddenLabelName = 'dashboardhidden';
 const readOnlyLabelName = 'dashboardreadonly';
+// marks holiday lights and the like, so the dashboard can make them stand out
+const holidayLabelName = 'holiday';
 
 // redis key that history recorded from Home Assistant is stored under, in place of a SmartThings location id. it keeps
 // HA series apart from the SmartThings ones the live server still records into the shared redis
@@ -59,8 +61,17 @@ export interface IHaSnapshot {
   isListed: (entityId: string, allowCategorized?: boolean) => boolean;
   // whether the DashboardReadOnly label is on the entity, its device or its area: shown, but not controllable
   isReadOnly: (entityId: string) => boolean;
+  // whether the Holiday label is on the entity, its device or its area
+  isHoliday: (entityId: string) => boolean;
   label: (state: HassEntity) => string;
 }
+
+/** an item with the label flags that apply to its entity (readOnly, holiday), each set only when true */
+export const withLabelFlags = <T extends object>({isReadOnly, isHoliday}: Pick<IHaSnapshot, 'isReadOnly' | 'isHoliday'>, item: T, entityId: string): T & {readOnly?: boolean; holiday?: boolean} => ({
+  ...item,
+  ...(isReadOnly(entityId) ? {readOnly: true} : {}),
+  ...(isHoliday(entityId) ? {holiday: true} : {})
+});
 
 /** the registries and every entity's state, read together, with the dashboard's visibility rules over them */
 export const readHaSnapshot = async (): Promise<IHaSnapshot> => {
@@ -75,6 +86,7 @@ export const readHaSnapshot = async (): Promise<IHaSnapshot> => {
   const labelIdsNamed = (name: string): Set<string> => new Set(labels.filter(l => l.name.toLowerCase() === name).map(l => l.label_id));
   const hiddenLabelIds = labelIdsNamed(hiddenLabelName);
   const readOnlyLabelIds = labelIdsNamed(readOnlyLabelName);
+  const holidayLabelIds = labelIdsNamed(holidayLabelName);
   const hasLabel = (labelIds: Set<string>, item: Nullable<{labels?: string[]}> | undefined): boolean => !!item?.labels?.some(l => labelIds.has(l));
 
   const shownAreas = areas.filter(a => !hiddenAreaNames.includes(a.name.toLowerCase()) && !hasLabel(hiddenLabelIds, a));
@@ -109,6 +121,10 @@ export const readHaSnapshot = async (): Promise<IHaSnapshot> => {
     isReadOnly: entityId => {
       const entry = entryById.get(entityId);
       return !!entry && isLabelled(readOnlyLabelIds, entry);
+    },
+    isHoliday: entityId => {
+      const entry = entryById.get(entityId);
+      return !!entry && isLabelled(holidayLabelIds, entry);
     },
     label: s => {
       const entry = entryById.get(s.entity_id);
