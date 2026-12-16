@@ -1,10 +1,11 @@
 import React from 'react';
 import {useDrag} from 'react-dnd';
-import global, {readOnlyIcon, showControlCaptions} from '../constants/global';
+import global, {linkIcon, showControlCaptions} from '../constants/global';
 import {createDragConfig, IDragAndDropType} from '../factories/dragAndDropFactory';
-import {ControlContainer, ControlIcon, ControlLogo, ControlStatus} from '../factories/styleFactory';
+import {ControlContainer, ControlLogo, ControlStatus} from '../factories/styleFactory';
 import type {IActiveControl} from '../types/interfaces';
 import type {IDevice, Nullable} from '../types/sharedContracts';
+import CornerIcons, {labelIcons} from './CornerIcons';
 
 const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, isLocked, isLinkedActive, isLockedActive}) => {
   const [collected, drag] = useDrag(() => (createDragConfig(IDragAndDropType.Device, device.deviceId, device.label, !device.readOnly)));
@@ -33,12 +34,7 @@ const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, is
           {device.value}
         </ControlStatus>
       )}
-      {(!!isLocked || !!device.readOnly) && (
-        <ControlIcon>
-          {isLocked ? '🔒' : ''}
-          {device.readOnly ? readOnlyIcon : ''}
-        </ControlIcon>
-      )}
+      <CornerIcons icons={[...(isLocked ? [linkIcon] : []), ...labelIcons(device)]} />
     </ControlContainer>
   ) : deviceType === 'Lock' ? (
     <ControlContainer
@@ -54,11 +50,7 @@ const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, is
       onTouchEnd={() => setActiveDevice(null)}
     >
       {/* <span>{t('dashboard.lock.header.deviceId')}: {device.deviceId}</span> */}
-      {device.readOnly && (
-        <ControlIcon>
-          {readOnlyIcon}
-        </ControlIcon>
-      )}
+      <CornerIcons icons={labelIcons(device)} />
       <ControlLogo>
         {device.value === 'locked' ? '🔒' : '🔓'}
       </ControlLogo>
@@ -84,6 +76,7 @@ const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, is
       isLockedActive={isLockedActive}
     >
       {/* <span>{t('dashboard.motion.header.deviceId')}: {device.deviceId}</span> */}
+      <CornerIcons icons={labelIcons(device)} />
       <ControlLogo>
         {device.value === 'active' ? '🏃' : '🧍'}
       </ControlLogo>

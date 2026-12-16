@@ -1,11 +1,12 @@
 import React, {useState} from 'react';
 import {useDrag} from 'react-dnd';
-import global, {readOnlyIcon} from '../constants/global';
+import global from '../constants/global';
 import {createDragConfig, IDragAndDropType} from '../factories/dragAndDropFactory';
-import {ControlContainer, ControlIcon, ControlLogo, ControlStatus} from '../factories/styleFactory';
+import {ControlContainer, ControlLogo, ControlStatus} from '../factories/styleFactory';
 import executeScene from '../operations/executeScene';
 import {revalidateDeviceDataForLocation} from '../store/DeviceContextStore';
 import type {IScene} from '../types/sharedContracts';
+import CornerIcons, {labelIcons} from './CornerIcons';
 
 const Scene: React.FC<ISceneProps> = ({scene, locationId}) => {
   const [executing, setExecuting] = useState(false);
@@ -34,11 +35,7 @@ const Scene: React.FC<ISceneProps> = ({scene, locationId}) => {
         void handleExecute();
       }}
     >
-      {scene.readOnly && (
-        <ControlIcon>
-          {readOnlyIcon}
-        </ControlIcon>
-      )}
+      <CornerIcons icons={labelIcons(scene)} />
       <ControlLogo>
         {executing ? '⏳' : '▶️'}
       </ControlLogo>

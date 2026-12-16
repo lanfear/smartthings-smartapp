@@ -1,7 +1,7 @@
 import dayjs from 'dayjs';
 import React from 'react';
 import {useTranslation} from 'react-i18next';
-import global, {showControlCaptions} from '../constants/global';
+import global, {linkIcon, showControlCaptions} from '../constants/global';
 import {IDragAndDropType} from '../factories/dragAndDropFactory';
 import {ControlContainer, ControlIcon, ControlLogo, ControlStatus} from '../factories/styleFactory';
 import type {IActiveControl} from '../types/interfaces';
@@ -19,7 +19,7 @@ const formatPausedUntil = (epoch: number): string => {
 const Rule: React.FC<IRuleProps> = ({rulePartId, ruleName, ruleType, time, isRuleActive, isRuleEnabled, pausedUntil, isKeyRule, setActiveDevice, isLinkedActive, isLockedActive}) => {
   const {t} = useTranslation();
   const dragId = `${ruleType.toLowerCase()}-${rulePartId}`;
-  const iconography = `${isKeyRule ? '🔑' : ''}${isRuleEnabled ? '' : '🚫'}`;
+  const iconography = `${isKeyRule ? linkIcon : ''}${isRuleEnabled ? '' : '🚫'}`;
   // while a timed pause runs, its end time replaces the rule's schedule in the caption
   const pausedUntilText = !isRuleEnabled && pausedUntil ? formatPausedUntil(pausedUntil) : null;
 

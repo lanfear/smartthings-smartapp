@@ -1,10 +1,11 @@
 import React from 'react';
 import {useDrag} from 'react-dnd';
-import global, {readOnlyIcon, showControlCaptions} from '../constants/global';
+import global, {showControlCaptions} from '../constants/global';
 import {createDragConfig, IDragAndDropType} from '../factories/dragAndDropFactory';
-import {ControlContainer, ControlIcon, ControlLogo, ControlStatus} from '../factories/styleFactory';
+import {ControlContainer, ControlLogo, ControlStatus} from '../factories/styleFactory';
 import type {IActiveControl} from '../types/interfaces';
 import type {IApp, Nullable} from '../types/sharedContracts';
+import CornerIcons, {labelIcons} from './CornerIcons';
 
 const SmartApp: React.FC<ISmartAppProps> = ({app, isRuleEnabled, setActiveDevice}) => {
   const [collected, drag] = useDrag(() => (createDragConfig(IDragAndDropType.App, app.installedAppId, app.displayName, !app.readOnly)));
@@ -22,11 +23,7 @@ const SmartApp: React.FC<ISmartAppProps> = ({app, isRuleEnabled, setActiveDevice
       onTouchStart={() => setActiveDevice({name: app.displayName, id: app.installedAppId})}
       onTouchEnd={() => setActiveDevice(null)}
     >
-      {app.readOnly && (
-        <ControlIcon>
-          {readOnlyIcon}
-        </ControlIcon>
-      )}
+      <CornerIcons icons={labelIcons(app)} />
       <ControlLogo>
         🤖
       </ControlLogo>

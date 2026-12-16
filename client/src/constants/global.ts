@@ -7,6 +7,10 @@ export const showControlCaptions: boolean = true;
 
 // corner icon on tiles that are read-only on the dashboard (the DashboardReadOnly label in Home Assistant)
 export const readOnlyIcon = '🛡️';
+// corner icon on tiles with the Holiday label
+export const holidayIcon = '🎄';
+// corner icon on a light an active rule is controlling, and on that rule: the two ends of one link
+export const linkIcon = '🔗';
 
 const devicesPerRow = 5;
 const deviceWidth = '3.5rem';
