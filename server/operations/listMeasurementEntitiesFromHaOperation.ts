@@ -8,6 +8,7 @@ import {readHaSnapshot, type IHaSnapshot} from '../provider/haRegistry.js';
 export interface IHaMeasurementEntity {
   deviceId: string; // the HA device, or the entity id for an entity without a device
   componentId: string; // the entity id
+  seriesId: string; // the entity's registry id, which survives renaming its entity id - what its history is stored under
   label: string;
   roomId: Nullable<string>;
   value: Nullable<number>; // null when the entity has no number to report (unavailable, unknown)
@@ -101,6 +102,7 @@ const listMeasurementEntitiesFromHaOperation = async (measurement: IMeasurementT
   const toEntity = (s: HassEntity, value: Nullable<number>, unit: Nullable<string>, reportedAt: Nullable<number>, scale = 1): IHaMeasurementEntity => ({
     deviceId: deviceIdOf(s.entity_id) ?? s.entity_id,
     componentId: s.entity_id,
+    seriesId: entryOf(s.entity_id)?.id ?? s.entity_id,
     label: label(s),
     roomId: areaOf(s.entity_id),
     value: value,

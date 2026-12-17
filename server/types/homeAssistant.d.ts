@@ -36,6 +36,7 @@ export interface IHaDevice {
 
 // config/entity_registry/list
 export interface IHaEntityEntry {
+  id: string; // the registry's own id for the entity: unlike entity_id, it doesn't change when the entity is renamed
   entity_id: string;
   device_id: Nullable<string>;
   area_id: Nullable<string>; // set only when the entity overrides its device's area
