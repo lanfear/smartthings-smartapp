@@ -25,6 +25,14 @@ export interface ILocation {
 export interface IRoom {
   roomId: string;
   name: string;
+  floorId?: string; // its HA floor, unset when the area has none
+}
+
+// an HA floor; rooms point at one by floorId
+export interface IFloor {
+  floorId: string;
+  name: string;
+  level: Nullable<number>; // HA's floor level: 0 ground, negative below, higher above; null when not set
 }
 
 export interface IScene {
@@ -71,6 +79,7 @@ export type IResponseApps = IApp[];
 export interface IResponseLocation {
   locationId: string;
   rooms: IResponseRooms;
+  floors: IFloor[];
   scenes: IResponseScenes;
   switches: IResponseSwitches;
   locks: IResponseLocks;

@@ -9,7 +9,7 @@ import readRuleAppsFromHaOperation from './readRuleAppsFromHaOperation';
  */
 const readLocationFromHaOperation = async (locationId: string): Promise<IResponseLocation> => {
   const snapshot = await readHaSnapshot();
-  const {shownAreas, states, areaOf, isListed, label} = snapshot;
+  const {shownAreas, floors, states, areaOf, isListed, label} = snapshot;
 
   const toDevices = (type: ReturnType<typeof deviceTypeOf>): IDevice[] => states.flatMap(s => {
     const roomId = deviceTypeOf(s) === type && isListed(s.entity_id) ? areaOf(s.entity_id) : null;
@@ -28,7 +28,8 @@ const readLocationFromHaOperation = async (locationId: string): Promise<IRespons
 
   return {
     locationId: locationId,
-    rooms: shownAreas.map(a => ({roomId: a.area_id, name: a.name})),
+    rooms: shownAreas.map(a => ({roomId: a.area_id, name: a.name, ...(a.floor_id ? {floorId: a.floor_id} : {})})),
+    floors: floors.map(f => ({floorId: f.floor_id, name: f.name, level: f.level})),
     scenes: scenes,
     switches: toDevices('switch'),
     locks: toDevices('lock'),

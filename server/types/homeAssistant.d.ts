@@ -14,6 +14,13 @@ export interface IHaArea {
   labels: string[]; // label ids
 }
 
+// config/floor_registry/list
+export interface IHaFloor {
+  floor_id: string;
+  name: string;
+  level: Nullable<number>;
+}
+
 // config/label_registry/list
 export interface IHaLabel {
   label_id: string;

@@ -1,5 +1,5 @@
 import type {HassConfig, HassEntity} from 'home-assistant-js-websocket';
-import type {IHaArea, IHaDevice, IHaEntityEntry, IHaLabel} from 'types/homeAssistant';
+import type {IHaArea, IHaDevice, IHaEntityEntry, IHaFloor, IHaLabel} from 'types/homeAssistant';
 import type {ISseEventType, Nullable} from 'types/sharedContracts';
 import {callHaWs} from './haClient';
 
@@ -50,6 +50,7 @@ export const haStoreLocationId = 'homeassistant';
 export interface IHaSnapshot {
   config: HassConfig;
   shownAreas: IHaArea[];
+  floors: IHaFloor[];
   states: HassEntity[];
   // the entity's HA device, else null (template sensors and the like have none)
   deviceIdOf: (entityId: string) => Nullable<string>;
@@ -75,12 +76,13 @@ export const withLabelFlags = <T extends object>({isReadOnly, isHoliday}: Pick<I
 
 /** the registries and every entity's state, read together, with the dashboard's visibility rules over them */
 export const readHaSnapshot = async (): Promise<IHaSnapshot> => {
-  const [config, areas, devices, entries, labels, states] = await Promise.all([
+  const [config, areas, devices, entries, labels, floors, states] = await Promise.all([
     callHaWs<HassConfig>({type: 'get_config'}),
     callHaWs<IHaArea[]>({type: 'config/area_registry/list'}),
     callHaWs<IHaDevice[]>({type: 'config/device_registry/list'}),
     callHaWs<IHaEntityEntry[]>({type: 'config/entity_registry/list'}),
     callHaWs<IHaLabel[]>({type: 'config/label_registry/list'}),
+    callHaWs<IHaFloor[]>({type: 'config/floor_registry/list'}),
     callHaWs<HassEntity[]>({type: 'get_states'})
   ]);
   const labelIdsNamed = (name: string): Set<string> => new Set(labels.filter(l => l.name.toLowerCase() === name).map(l => l.label_id));
@@ -106,6 +108,7 @@ export const readHaSnapshot = async (): Promise<IHaSnapshot> => {
   return {
     config: config,
     shownAreas: shownAreas,
+    floors: floors,
     states: states,
     deviceIdOf: entityId => entryById.get(entityId)?.device_id ?? null,
     areaOf: entityId => {
