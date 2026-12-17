@@ -11,6 +11,9 @@ export const readOnlyIcon = '🛡️';
 export const holidayIcon = '🎄';
 // corner icon on a light an active rule is controlling, and on that rule: the two ends of one link
 export const linkIcon = '🔗';
+// an unreachable device: its corner icon, and its main icon in place of its state (which HA doesn't know)
+export const offlineIcon = '⚠️';
+export const unknownStateIcon = '❔';
 // switch tile icons by HA entity type (the Home tile's fan count uses the same fan)
 export const lightIcon = '💡';
 export const fanIcon = '🌀';
