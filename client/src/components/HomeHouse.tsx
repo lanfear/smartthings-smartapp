@@ -3,7 +3,8 @@ import {useTranslation} from 'react-i18next';
 import {Link} from 'react-router-dom';
 import styled from 'styled-components';
 import global from '../constants/global';
-import {compareFloors, getApplianceIcon, getApplianceName, getFloorName, isApplianceSensor, isApplianceTooWarm, isFan, thermostatFloor} from '../factories/houseFactory';
+import {compareFloorGroups, getFloorGroupsByRoom, getFloors, thermostatFloorId, type IFloorGroup} from '../factories/floorFactory';
+import {getApplianceIcon, getApplianceName, isApplianceSensor, isApplianceTooWarm, isFan} from '../factories/houseFactory';
 import {
   buildDisplayGrid,
   formatRelativeTime,
@@ -131,6 +132,7 @@ const TileLink: React.FC<{to: string; label: string}> = ({to, label}) => (
 
 interface ISwitchFloor {
   floor: string;
+  group: IFloorGroup;
   lightsOn: number;
   lights: number;
   fansOn: number;
@@ -143,27 +145,27 @@ const SwitchesTile: React.FC = () => {
   const deviceData = useDeviceData();
 
   const floors = useMemo(() => {
-    // the room list already leaves out the DO NOT USE room - its switches (and any without a room) don't count
-    const floorByRoom = new Map(deviceData.rooms.map(r => [r.roomId, getFloorName(r.name)]));
+    // the room list already leaves out hidden rooms - their switches (and any without a room) don't count
+    const floorByRoom = getFloorGroupsByRoom(deviceData);
     const byFloor = new Map<string, ISwitchFloor>();
     deviceData.switches.forEach(s => {
-      const floor = floorByRoom.get(s.roomId ?? '');
-      if (!floor) {
+      const group = floorByRoom.get(s.roomId ?? '');
+      if (!group) {
         return;
       }
-      const row = byFloor.get(floor) ?? {floor: floor, lightsOn: 0, lights: 0, fansOn: 0, fans: 0};
+      const row = byFloor.get(group.key) ?? {floor: group.name, group: group, lightsOn: 0, lights: 0, fansOn: 0, fans: 0};
       const on = s.value === 'on';
-      if (isFan(s.label)) {
+      if (isFan(s)) {
         row.fans++;
         row.fansOn += on ? 1 : 0;
       } else {
         row.lights++;
         row.lightsOn += on ? 1 : 0;
       }
-      byFloor.set(floor, row);
+      byFloor.set(group.key, row);
     });
-    return [...byFloor.values()].sort((a, b) => compareFloors(a.floor, b.floor));
-  }, [deviceData.rooms, deviceData.switches]);
+    return [...byFloor.values()].sort((a, b) => compareFloorGroups(a.group, b.group));
+  }, [deviceData]);
 
   const sum = (pick: (f: ISwitchFloor) => number): number => floors.reduce((a, f) => a + pick(f), 0);
   const fans = sum(f => f.fans);
@@ -216,7 +218,7 @@ const SwitchesTile: React.FC = () => {
               </Row>
               {floors.map(f => (
                 <Row
-                  key={f.floor}
+                  key={f.group.key}
                   columns="minmax(0, 1fr) 4.5rem 4.5rem"
                 >
                   <RowName>
@@ -254,6 +256,7 @@ const SwitchesTile: React.FC = () => {
 
 interface ITemperatureFloor {
   floor: string;
+  group: IFloorGroup;
   avg: number;
   min: number;
   max: number;
@@ -271,23 +274,25 @@ const IndoorTile: React.FC = () => {
   const coolingSetpoint = useMeasurementStore('coolingSetpoint').measurementData.readings;
 
   // the thermostat is the device reporting setpoints - it gets its own line (with the setpoints) and also counts toward
-  // thermostatFloor, since its SmartThings room ('General') has no floor
+  // thermostatFloorId, since its HA area ('General') has no floor
   const thermostats = useMemo(() => temperature.filter(r => heatingSetpoint.some(h => h.deviceId === r.deviceId)), [temperature, heatingSetpoint]);
 
   const floors = useMemo((): ITemperatureFloor[] => {
-    const floorByRoom = new Map(deviceData.rooms.map(r => [r.roomId, getFloorName(r.name)]));
-    const byFloor = new Map<string, (IMeasurementReading & {value: number})[]>();
+    const floorByRoom = getFloorGroupsByRoom(deviceData);
+    const thermostatFloor = getFloors(deviceData).find(f => f.floorId === thermostatFloorId);
+    const thermostatGroup: Nullable<IFloorGroup> = thermostatFloor ? {key: thermostatFloor.floorId, name: thermostatFloor.name, level: thermostatFloor.level} : null;
+    const byFloor = new Map<string, {group: IFloorGroup; readings: (IMeasurementReading & {value: number})[]}>();
     temperature.filter(isReporting).forEach(r => {
-      const floor = thermostats.includes(r) ? thermostatFloor : floorByRoom.get(r.roomId ?? '');
-      if (floor && isRoomSensor(getSeriesLabel(r))) {
-        byFloor.set(floor, [...byFloor.get(floor) ?? [], r]);
+      const group = thermostats.includes(r) ? thermostatGroup : floorByRoom.get(r.roomId ?? '');
+      if (group && isRoomSensor(getSeriesLabel(r))) {
+        byFloor.set(group.key, {group: group, readings: [...byFloor.get(group.key)?.readings ?? [], r]});
       }
     });
-    return [...byFloor].map(([floor, readings]) => {
+    return [...byFloor.values()].map(({group, readings}) => {
       const values = readings.map(r => r.value);
-      return {floor: floor, avg: average(values) ?? 0, min: Math.min(...values), max: Math.max(...values), count: values.length, unit: readings[0].unit};
-    }).sort((a, b) => compareFloors(a.floor, b.floor));
-  }, [deviceData.rooms, temperature, thermostats]);
+      return {floor: group.name, group: group, avg: average(values) ?? 0, min: Math.min(...values), max: Math.max(...values), count: values.length, unit: readings[0].unit};
+    }).sort((a, b) => compareFloorGroups(a.group, b.group));
+  }, [deviceData, temperature, thermostats]);
 
   const indoorHumidity = average(humidity.filter(isReporting).map(r => r.value));
 
@@ -316,7 +321,7 @@ const IndoorTile: React.FC = () => {
             </Row>
             {floors.map(f => (
               <Row
-                key={f.floor}
+                key={f.group.key}
                 columns="minmax(0, 1fr) auto 4.5rem"
                 title={t('home.house.indoor.sensors', {count: f.count})}
               >

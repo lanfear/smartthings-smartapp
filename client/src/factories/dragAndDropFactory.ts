@@ -10,7 +10,6 @@ export enum IDragAndDropType {
 
 export interface IDragAndDropItem {
   type: IDragAndDropType;
-  subtype?: string;
   id: string;
   displayName: string;
 }
@@ -18,6 +17,7 @@ export interface IDragAndDropItem {
 export interface IDragConfig {
   type: IDragAndDropType;
   item: IDragAndDropItem;
+  canDrag: boolean;
   collect: (monitor: DragSourceMonitor<IDragAndDropItem, IDragAndDropItem>) => IDragMonitor;
 }
 
@@ -38,11 +38,12 @@ export interface IDropMonitor {
   isOverCurrent: boolean;
 }
 
-export const createDragConfig = (type: IDragAndDropType, dragId: string, displayName: string, subtype?: string): IDragConfig => ({
+// a read-only tile passes canDrag false: it shows, but can't be dropped on an action
+export const createDragConfig = (type: IDragAndDropType, dragId: string, displayName: string, canDrag = true): IDragConfig => ({
   type: type,
+  canDrag: canDrag,
   item: {
     type: type,
-    subtype: subtype,
     id: dragId,
     displayName: displayName
   },

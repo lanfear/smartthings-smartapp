@@ -5,6 +5,26 @@
 // eslint-disable-next-line @typescript-eslint/no-inferrable-types
 export const showControlCaptions: boolean = true;
 
+// corner icon on tiles that are read-only on the dashboard (the DashboardReadOnly label in Home Assistant)
+export const readOnlyIcon = '🛡️';
+// corner icon on tiles with the Holiday label
+export const holidayIcon = '🎄';
+// corner icon on a light an active rule is controlling, and on that rule: the two ends of one link
+export const linkIcon = '🔗';
+// switch tile icons by HA entity type (the Home tile's fan count uses the same fan)
+export const lightIcon = '💡';
+export const fanIcon = '🌀';
+// switch tile icons for some of the icons HA gives entities (Material Design Icon names) - these win over the entity
+// type, so setting an entity's icon in HA changes its tile. Add one here to recognise another
+export const haIconEmoji: Record<string, string> = {
+  'mdi:water': '💧',
+  'mdi:water-off': '💧',
+  'mdi:sprinkler': '💧',
+  'mdi:sprinkler-variant': '💧',
+  'mdi:fan': fanIcon,
+  'mdi:ceiling-fan': fanIcon
+};
+
 const devicesPerRow = 5;
 const deviceWidth = '3.5rem';
 const deviceGridGap = '0.125rem';

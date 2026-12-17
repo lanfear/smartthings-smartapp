@@ -24,6 +24,7 @@ const filteredRooms = ['DO NOT USE'];
 const initialDeviceData: IResponseLocation = {
   locationId: '',
   rooms: [],
+  floors: [],
   scenes: [],
   switches: [],
   locks: [],

@@ -58,6 +58,7 @@
         "fridge": "Temps - Fridge",
         "freezer": "Temps - Freezer",
         "rooms": "Temps - Rooms",
+        "roomsOnFloor": "Temps - {{floor}}",
         "humidity": "Humidity",
         "battery": "Battery"
       },
@@ -137,8 +138,6 @@
         "totals": "Totals"
       },
       "floor": {
-        "basement": "Basement",
-        "level": "Floor {{level}}",
         "other": "Other"
       },
       "stats": {

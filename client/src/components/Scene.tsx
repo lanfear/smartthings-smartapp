@@ -6,10 +6,11 @@ import {ControlContainer, ControlLogo, ControlStatus} from '../factories/styleFa
 import executeScene from '../operations/executeScene';
 import {revalidateDeviceDataForLocation} from '../store/DeviceContextStore';
 import type {IScene} from '../types/sharedContracts';
+import CornerIcons, {labelIcons} from './CornerIcons';
 
 const Scene: React.FC<ISceneProps> = ({scene, locationId}) => {
   const [executing, setExecuting] = useState(false);
-  const [collected, drag] = useDrag(() => (createDragConfig(IDragAndDropType.Scene, scene.sceneId, scene.sceneName)));
+  const [collected, drag] = useDrag(() => (createDragConfig(IDragAndDropType.Scene, scene.sceneId, scene.sceneName, !scene.readOnly)));
 
   const handleExecute = async (): Promise<void> => {
     setExecuting(true);
@@ -27,12 +28,14 @@ const Scene: React.FC<ISceneProps> = ({scene, locationId}) => {
         drag(node);
       }}
       {...collected}
+      isReadOnly={!!scene.readOnly}
       rgb={global.palette.control.rgb.scene}
-      disabled={executing}
+      disabled={executing || !!scene.readOnly}
       onClick={() => {
         void handleExecute();
       }}
     >
+      <CornerIcons icons={labelIcons(scene)} />
       <ControlLogo>
         {executing ? '⏳' : '▶️'}
       </ControlLogo>

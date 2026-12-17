@@ -1,4 +1,5 @@
 import type {IMeasurementHistoryPoint, IMeasurementHistorySeries, IMeasurementReading, IMeasurementType, IResponseMeasurementHistory, Nullable} from '../types/sharedContracts';
+import type {IFloorGroup} from './floorFactory';
 
 // anything with points - a sensor's history series, or a derived line like the group average
 export interface IPointSeries {
@@ -50,7 +51,8 @@ export const historyRanges: IHistoryRange[] = [
 
 export const measurementTypes: IMeasurementType[] = ['temperature', 'humidity', 'battery', 'heatingSetpoint', 'coolingSetpoint'];
 
-export type IMeasurementGroupId = 'fridge' | 'freezer' | 'rooms' | 'humidity' | 'battery';
+// rooms-<floorId>: the per-floor rooms charts, see getMeasurementGroups
+export type IMeasurementGroupId = 'fridge' | 'freezer' | 'rooms' | 'humidity' | 'battery' | `rooms-${string}`;
 
 // a measurement drawn over a group's sensors as context (e.g. thermostat setpoints over room temps). it must share the
 // group's unit. it isn't a sensor, so it's never in the average or the compare picker, and it's always on the chart
@@ -76,6 +78,7 @@ export interface IMeasurementGroup {
   measurement: IMeasurementType;
   includes: (seriesLabel: string) => boolean;
   references?: IMeasurementReference[];
+  floor?: IFloorGroup; // a per-floor chart: only the sensors in rooms on this HA floor (the thermostat counts as thermostatFloorId)
 }
 
 // heat/cool keep their conventional warm/cool hues, darker than the sensor palette's orange and blue so they don't read as sensors
@@ -96,6 +99,23 @@ export const measurementGroups: IMeasurementGroup[] = [
   {id: 'humidity', anchor: 'humidity', measurement: 'humidity', includes: () => true},
   {id: 'battery', anchor: 'battery', measurement: 'battery', includes: () => true}
 ];
+
+/**
+ * The climate page's charts for a location: the fixed groups, with one rooms chart per HA floor after the combined
+ * rooms chart. Every floor's chart shows the thermostat's setpoints, as the combined one does.
+ */
+export const getMeasurementGroups = (floors: IFloorGroup[]): IMeasurementGroup[] => measurementGroups.flatMap(group => {
+  if (group.id !== 'rooms') {
+    return [group];
+  }
+  const floorGroups = floors.map((floor): IMeasurementGroup => ({id: `rooms-${floor.key}`, anchor: `rooms-${floor.key}`, measurement: group.measurement, includes: group.includes, references: thermostatReferences, floor: floor}));
+  return [group, ...floorGroups];
+});
+
+/** a chart's title translation key and values */
+export const getMeasurementGroupTitle = (group: IMeasurementGroup): [string, Record<string, string>] => (group.floor
+  ? ['dashboard.climate.group.roomsOnFloor', {floor: group.floor.name}]
+  : [`dashboard.climate.group.${group.id}`, {}]);
 
 export const getSeriesKey = (s: {deviceId: string; componentId: string}): string => `${s.deviceId}/${s.componentId}`;
 

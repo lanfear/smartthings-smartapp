@@ -4,6 +4,7 @@ import React, {useEffect, useRef} from 'react';
 import styled from 'styled-components';
 import {useLocalStorage} from 'usehooks-ts';
 import global from '../constants/global';
+import {getFloors, getFloorShortName, getRoomShortName} from '../factories/floorFactory';
 import {createControlGradient, GlassPanel, GlassPill} from '../factories/styleFactory';
 import getRulesFromSummary, {type IRuleIdle, type IRuleRange, type IRuleTransition} from '../operations/getRulesFromSummary';
 import {getSceneRoomIds, useDeviceData} from '../store/DeviceContextStore';
@@ -202,9 +203,10 @@ const Room: React.FC<IRoomProps> = ({roomId, isFavoriteRoom, setFavoriteRoom}) =
 
   const lockedDevices = roomSwitches.filter(r => activeRuleControlSwitches.some(did => r.deviceId === did.deviceId));
 
-  const roomParts = room.name.split(' - ');
-  const roomName = roomParts.length > 1 ? roomParts[1] : roomParts[0];
-  const roomFloor = roomParts.length > 1 ? roomParts[0] : null;
+  const roomName = getRoomShortName(room.name);
+  // the HA floor's short tag (B, 1F, 2F); rooms without a floor show none
+  const floor = room.floorId ? getFloors(deviceData).find(f => f.floorId === room.floorId) : null;
+  const roomFloor = floor ? getFloorShortName(floor) : null;
 
   useEffect(() => {
     if (isFavoriteRoom) {

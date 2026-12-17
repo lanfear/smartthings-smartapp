@@ -2,8 +2,10 @@ import {useState, useEffect, memo} from 'react';
 import {useTranslation} from 'react-i18next';
 import {Link, useLocation, useNavigate} from 'react-router-dom';
 import global from '../constants/global';
-import {measurementGroups} from '../factories/measurementFactory';
+import {getFloorGroups} from '../factories/floorFactory';
+import {getMeasurementGroupTitle, getMeasurementGroups} from '../factories/measurementFactory';
 import getLocations from '../operations/getLocations';
+import {useDeviceData} from '../store/DeviceContextStore';
 import {setLocation, useLocationContextStore} from '../store/LocationContextStore';
 import type {IResponseLocations} from '../types/sharedContracts';
 import DropdownButton, {DropdownOption} from './DropdownButton';
@@ -11,6 +13,7 @@ import NavHoverMenu from './NavHoverMenu';
 
 const NavMenu: React.FC = () => {
   const {t} = useTranslation();
+  const deviceData = useDeviceData();
   const navigate = useNavigate();
   const routeLocation = useLocation();
   const locationId = useLocationContextStore(s => s.locationId);
@@ -99,9 +102,9 @@ const NavMenu: React.FC = () => {
         label="Climate"
         to={`/${global.routing.dashboardSegment}/${locationId}/climate`}
         isSelected={routeLocation.pathname.endsWith('/climate')}
-        items={measurementGroups.map(g => ({
+        items={getMeasurementGroups(getFloorGroups(deviceData)).map(g => ({
           key: g.id,
-          label: t(`dashboard.climate.group.${g.id}`),
+          label: t(...getMeasurementGroupTitle(g)),
           to: `/${global.routing.dashboardSegment}/${locationId}/climate#${g.anchor}`
         }))}
       />

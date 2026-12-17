@@ -25,6 +25,14 @@ export interface ILocation {
 export interface IRoom {
   roomId: string;
   name: string;
+  floorId?: string; // its HA floor, unset when the area has none
+}
+
+// an HA floor; rooms point at one by floorId
+export interface IFloor {
+  floorId: string;
+  name: string;
+  level: Nullable<number>; // HA's floor level: 0 ground, negative below, higher above; null when not set
 }
 
 export interface IScene {
@@ -33,15 +41,24 @@ export interface IScene {
   // SmartThings scenes have no rooms - we maintain our own scene-to-room association (see
   // server/provider/sceneRoomStore.ts) and merge it in here
   roomIds: string[];
+  readOnly?: boolean; // set (true) when the DashboardReadOnly label applies: shown, but can't be run
+  holiday?: boolean; // set (true) when the Holiday label applies
 }
 
 // a switch, lock or motion sensor and its current value of that capability
+// a switch's HA entity type: light.*, fan.* or switch.* (plugs, relays and the like)
+export type ISwitchKind = 'light' | 'fan' | 'switch';
+
 export interface IDevice {
   deviceId: string;
   label: string;
   roomId?: string; // unset when the device isn't in a room
   value: string; // switch: 'on' | 'off', lock: 'locked' | 'unlocked', motion: 'active' | 'inactive'
   dimmable?: boolean; // switches only: whether it takes a level (switchLevel setLevel)
+  kind?: ISwitchKind; // switches only: its HA entity type
+  haIcon?: string; // switches only: the icon HA gives it (eg. 'mdi:water'), when it sets one
+  readOnly?: boolean; // set (true) when the DashboardReadOnly label applies: shown with its state, but not controllable
+  holiday?: boolean; // set (true) when the Holiday label applies
 }
 
 // one room's set of rules - with Home Assistant, an automation made from our blueprint
@@ -51,6 +68,8 @@ export interface IApp {
   ruleSummary: IRuleSummary;
   // epoch ms when each pending timed pause from the dashboard ends, by rule component ('all' = the whole install)
   reEnableAt: Partial<Record<IRuleComponentType | 'all', number>>;
+  readOnly?: boolean; // set (true) when the DashboardReadOnly label applies: shown, but can't be paused or resumed
+  holiday?: boolean; // set (true) when the Holiday label applies
 }
 
 export type IRuleComponentType = 'daylight' | 'nightlight' | 'transition' | 'idle';
@@ -65,6 +84,7 @@ export type IResponseApps = IApp[];
 export interface IResponseLocation {
   locationId: string;
   rooms: IResponseRooms;
+  floors: IFloor[];
   scenes: IResponseScenes;
   switches: IResponseSwitches;
   locks: IResponseLocks;

@@ -1,4 +1,5 @@
-import type {IActivityPeriod, IResponseActivity} from '../types/sharedContracts';
+import type {IActivityPeriod, IResponseActivity, IResponseLocation, Nullable} from '../types/sharedContracts';
+import {compareFloorGroups, getFloorGroup, getFloors, getRoomShortName, type IFloorGroup} from './floorFactory';
 
 export interface IActivityRange {
   id: string;
@@ -70,18 +71,9 @@ export const formatDuration = (ms: number): string => {
 };
 
 export interface IRoomFloor {
-  floorLevel: number; // 0 = basement, 1 = 1st floor... -1 = no floor in the name
-  shortName: string; // room name without its floor prefix
+  floor: Nullable<IFloorGroup>; // its HA floor; null for a room without one (shown together, last)
+  shortName: string; // room name without any floor prefix
 }
-
-// rooms are named '<floor> - <room>' (B, 1F, 2F...)
-export const parseRoomFloor = (name: string): IRoomFloor => {
-  const match = /^\s*(B|(\d+)F)\s*-\s*(.+)$/i.exec(name);
-  if (!match) {
-    return {floorLevel: -1, shortName: name};
-  }
-  return {floorLevel: match[1].toUpperCase() === 'B' ? 0 : Number(match[2]), shortName: match[3]};
-};
 
 export interface IActivityRoom extends IRoomFloor {
   roomId: string;
@@ -94,16 +86,18 @@ export interface IActivityRoom extends IRoomFloor {
 
 /**
  * One row per room that has a motion sensor: motion and lights each merged across every device in the room, plus the
- * idle stretches. Stacked like the building - top floor first, basement last, rooms without a floor prefix after that -
- * and alphabetical within a floor so rooms stay where you expect them.
+ * idle stretches. Stacked like the building - top floor first, basement last (by HA floor level), rooms without a floor
+ * after that - and alphabetical within a floor so rooms stay where you expect them.
  */
-export const buildActivityRooms = (activity: IResponseActivity, roomNames: Map<string | undefined, string | undefined>, idleMs: number): IActivityRoom[] => {
+export const buildActivityRooms = (activity: IResponseActivity, location: IResponseLocation, idleMs: number): IActivityRoom[] => {
+  const floors = getFloors(location);
   const roomIds = [...new Set(activity.devices.filter(d => d.kind === 'motion' && d.roomId).map(d => d.roomId!))];
   return roomIds.flatMap(roomId => {
-    const name = roomNames.get(roomId);
-    if (!name) {
+    const room = location.rooms.find(r => r.roomId === roomId);
+    if (!room) {
       return []; // a room the dashboard hides
     }
+    const group = getFloorGroup(room, floors);
     const devices = activity.devices.filter(d => d.roomId === roomId);
     const motionDevices = devices.filter(d => d.kind === 'motion');
     const lightDevices = devices.filter(d => d.kind === 'light');
@@ -111,14 +105,15 @@ export const buildActivityRooms = (activity: IResponseActivity, roomNames: Map<s
     const light = unionPeriods(lightDevices.flatMap(d => d.periods));
     return [{
       roomId: roomId,
-      ...parseRoomFloor(name),
+      floor: room.floorId ? group : null,
+      shortName: getRoomShortName(room.name),
       motion: motion,
       light: light,
       idle: subtractPeriods(light, unionPeriods(motion.map(([start, end]) => [start, end + idleMs]))),
       motionCount: motionDevices.length,
       lightCount: lightDevices.length
     }];
-  }).sort((a, b) => b.floorLevel - a.floorLevel || a.shortName.localeCompare(b.shortName));
+  }).sort((a, b) => (a.floor && b.floor ? compareFloorGroups(a.floor, b.floor) : Number(!a.floor) - Number(!b.floor)) || a.shortName.localeCompare(b.shortName));
 };
 
 const hoursPerDay = 24;

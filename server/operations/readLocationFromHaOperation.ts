@@ -1,5 +1,5 @@
-import type {IDevice, IResponseLocation, IScene} from 'types/sharedContracts';
-import {deviceTypeOf, deviceValueOf, domainOf, isDimmable, readHaSnapshot} from '../provider/haRegistry';
+import type {IDevice, IResponseLocation, IScene, ISwitchKind} from 'types/sharedContracts';
+import {deviceTypeOf, deviceValueOf, domainOf, isDimmable, readHaSnapshot, withLabelFlags} from '../provider/haRegistry';
 import readRuleAppsFromHaOperation from './readRuleAppsFromHaOperation';
 
 /**
@@ -8,7 +8,8 @@ import readRuleAppsFromHaOperation from './readRuleAppsFromHaOperation';
  * HA takes it off the dashboard) and in a shown area.
  */
 const readLocationFromHaOperation = async (locationId: string): Promise<IResponseLocation> => {
-  const {shownAreas, states, areaOf, isListed, label} = await readHaSnapshot();
+  const snapshot = await readHaSnapshot();
+  const {shownAreas, floors, states, areaOf, isListed, label} = snapshot;
 
   const toDevices = (type: ReturnType<typeof deviceTypeOf>): IDevice[] => states.flatMap(s => {
     const roomId = deviceTypeOf(s) === type && isListed(s.entity_id) ? areaOf(s.entity_id) : null;
@@ -17,22 +18,23 @@ const readLocationFromHaOperation = async (locationId: string): Promise<IRespons
     }
     const device: IDevice = {deviceId: s.entity_id, label: label(s), roomId: roomId, value: deviceValueOf(s)};
     // switches say whether they dim, so the dashboard only sends levels to those
-    return [type === 'switch' ? {...device, dimmable: isDimmable(s)} : device];
+    return [withLabelFlags(snapshot, type === 'switch' ? {...device, dimmable: isDimmable(s), kind: domainOf(s.entity_id) as ISwitchKind, ...(s.attributes.icon ? {haIcon: s.attributes.icon} : {})} : device, s.entity_id)];
   });
 
   const scenes = states.flatMap((s): IScene[] => {
     const roomId = domainOf(s.entity_id) === 'scene' && isListed(s.entity_id) ? areaOf(s.entity_id) : null;
-    return roomId ? [{sceneId: s.entity_id, sceneName: label(s), roomIds: [roomId]}] : [];
+    return roomId ? [withLabelFlags(snapshot, {sceneId: s.entity_id, sceneName: label(s), roomIds: [roomId]}, s.entity_id)] : [];
   });
 
   return {
     locationId: locationId,
-    rooms: shownAreas.map(a => ({roomId: a.area_id, name: a.name})),
+    rooms: shownAreas.map(a => ({roomId: a.area_id, name: a.name, ...(a.floor_id ? {floorId: a.floor_id} : {})})),
+    floors: floors.map(f => ({floorId: f.floor_id, name: f.name, level: f.level})),
     scenes: scenes,
     switches: toDevices('switch'),
     locks: toDevices('lock'),
     motion: toDevices('motion'),
-    apps: await readRuleAppsFromHaOperation(states)
+    apps: await readRuleAppsFromHaOperation(snapshot)
   };
 };
 
