@@ -33,36 +33,51 @@ export const recordCurrentMeasurements = async (snapshot: IHaSnapshot): Promise<
   }));
 };
 
-// seed one measurement's sensors from HA's history since `since` (ISO), returning the oldest point's epoch (Infinity if none)
-const backfillMeasurement = async (snapshot: IHaSnapshot, measurement: IMeasurementType, since: string): Promise<number> => {
+interface IBackfillResult {
+  done: boolean; // nothing more to seed: it has no sensors (setpoints), or HA had history for them
+  oldest: number; // the oldest point's epoch, Infinity if none
+}
+
+// seed one measurement's sensors from HA's history since `since` (ISO)
+const backfillMeasurement = async (snapshot: IHaSnapshot, measurement: IMeasurementType, since: string): Promise<IBackfillResult> => {
   const entities = (await listMeasurementEntitiesFromHaOperation(measurement, snapshot)).filter(e => e.componentId.startsWith('sensor.'));
   if (entities.length === 0) {
-    return Infinity;
+    return {done: true, oldest: Infinity};
   }
   const history = await readHaHistory(entities.map(e => e.componentId), Date.parse(since), Date.now());
   const oldestPerEntity = await Promise.all(entities.map(async entity => {
     const states = history.get(entity.componentId) ?? [];
     const points = states.flatMap((s): IMeasurementHistoryPoint[] => {
       const epoch = Date.parse(s.last_changed);
-      const value = Number(s.state);
+      const value = Number(s.state) * entity.scale; // in the unit the live readings use (eg. kW recorded as W)
       return s.state?.trim() && Number.isFinite(epoch) && Number.isFinite(value) ? [{epoch, value}] : [];
     });
     await measurementStore.addPoints(haStoreLocationId, measurement, entity.deviceId, entity.componentId, points);
     return Math.min(...points.map(p => p.epoch));
   }));
-  return Math.min(...oldestPerEntity);
+  const oldest = Math.min(...oldestPerEntity);
+  // HA always has some history for a working sensor - finding none means something went wrong, so try again next run
+  return {done: Number.isFinite(oldest), oldest: oldest};
 };
 
 /**
  * One-time seed of recorded history from HA's own recorder, as far back as the retention window (HA only has what its
  * recorder keeps, 10 days by default). Sensor states only: setpoints are climate attributes, which HA's history API
- * would return in full for every change, so they start with live recording. Returns whether it found any history.
+ * would return in full for every change, so they start with live recording. Runs once per measurement type (a new type
+ * gets its own), and marks each one done only when it's finished, so a failed or empty run is tried again next time.
  */
-export const backfillMeasurements = async (snapshot: IHaSnapshot): Promise<boolean> => {
+export const backfillMeasurements = async (snapshot: IHaSnapshot): Promise<void> => {
+  const pending = (await Promise.all(measurementTypes.map(async m => (await measurementStore.isBackfilled(haStoreLocationId, m) ? [] : [m])))).flat();
+  if (!pending.length) {
+    return;
+  }
   const since = new Date(Date.now() - (settings.measurementRetentionDays * msPerDay)).toISOString();
-  const oldest = Math.min(...await Promise.all(measurementTypes.map(async m => await backfillMeasurement(snapshot, m, since))));
-  console.info('Backfilled measurement history from Home Assistant back to [', Number.isFinite(oldest) ? new Date(oldest).toISOString() : 'no history', ']');
-  return Number.isFinite(oldest);
+  const results = await Promise.all(pending.map(async m => ({measurement: m, ...await backfillMeasurement(snapshot, m, since)})));
+  await Promise.all(results.filter(r => r.done).map(async r => {
+    await measurementStore.markBackfilled(haStoreLocationId, r.measurement);
+  }));
+  const oldest = Math.min(...results.map(r => r.oldest));
+  console.info('Backfilled measurement history [', pending.join(', '), '] from Home Assistant back to [', Number.isFinite(oldest) ? new Date(oldest).toISOString() : 'no history', ']');
 };
 
 let recording = false;
@@ -74,16 +89,11 @@ const recordFromHa = async (): Promise<void> => {
   recording = true;
   try {
     const snapshot = await readHaSnapshot();
-    if (!await measurementStore.isBackfilled(haStoreLocationId)) {
-      try {
-        // HA always has some history for a working sensor - finding none means something went wrong, so try again next run
-        if (await backfillMeasurements(snapshot)) {
-          await measurementStore.markBackfilled(haStoreLocationId);
-        }
-      } catch (e) {
-        // not fatal - recording still works without it, and we'll try the backfill again next run
-        console.warn('Measurement history backfill from Home Assistant failed, will retry', e);
-      }
+    try {
+      await backfillMeasurements(snapshot);
+    } catch (e) {
+      // not fatal - recording still works without it, and we'll try the backfill again next run
+      console.warn('Measurement history backfill from Home Assistant failed, will retry', e);
     }
     await recordCurrentMeasurements(snapshot);
     try {

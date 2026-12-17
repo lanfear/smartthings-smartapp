@@ -49,15 +49,19 @@ export const historyRanges: IHistoryRange[] = [
   {id: '30d', hours: 720, bucketMinutes: 240}
 ];
 
-export const measurementTypes: IMeasurementType[] = ['temperature', 'humidity', 'battery', 'heatingSetpoint', 'coolingSetpoint'];
+export const measurementTypes: IMeasurementType[] = ['temperature', 'humidity', 'battery', 'heatingSetpoint', 'coolingSetpoint', 'power', 'powerFlow', 'solarPanels', 'batteryCharge', 'batteryReserve'];
+
+// the climate page's measurements; the energy page has the power ones
+export type IClimateMeasurementType = Exclude<IMeasurementType, IEnergyMeasurementType>;
+export type IEnergyMeasurementType = 'power' | 'powerFlow' | 'solarPanels' | 'batteryCharge' | 'batteryReserve';
 
 // rooms-<floorId>: the per-floor rooms charts, see getMeasurementGroups
-export type IMeasurementGroupId = 'fridge' | 'freezer' | 'rooms' | 'humidity' | 'battery' | `rooms-${string}`;
+export type IMeasurementGroupId = 'fridge' | 'freezer' | 'rooms' | 'humidity' | 'battery' | `rooms-${string}` | 'plugs' | 'flow' | 'powerwall' | 'panels';
 
 // a measurement drawn over a group's sensors as context (e.g. thermostat setpoints over room temps). it must share the
 // group's unit. it isn't a sensor, so it's never in the average or the compare picker, and it's always on the chart
-export interface IMeasurementReference {
-  measurement: IMeasurementType;
+export interface IMeasurementReference<M extends IMeasurementType = IMeasurementType> {
+  measurement: M;
   color: string;
 }
 
@@ -72,17 +76,19 @@ export interface IMeasurementReferenceData extends IMeasurementReference {
   history: Nullable<IResponseMeasurementHistory>;
 }
 
-export interface IMeasurementGroup {
+export interface IMeasurementGroup<M extends IMeasurementType = IMeasurementType> {
   id: IMeasurementGroupId;
-  anchor: string; // the section's element id, so /dashboard/:locationId/climate#<anchor> jumps to it (see the nav menu)
-  measurement: IMeasurementType;
+  anchor: string; // the section's element id, so /dashboard/:locationId/<page>#<anchor> jumps to it (see the nav menu)
+  measurement: M;
+  titleKey?: string; // the chart title's translation key, when it isn't dashboard.climate.group.<id>
+  hideAverage?: boolean; // no group average line: averaging unrelated loads (eg. plugs) means nothing
   includes: (seriesLabel: string) => boolean;
-  references?: IMeasurementReference[];
+  references?: IMeasurementReference<M>[];
   floor?: IFloorGroup; // a per-floor chart: only the sensors in rooms on this HA floor (the thermostat counts as thermostatFloorId)
 }
 
 // heat/cool keep their conventional warm/cool hues, darker than the sensor palette's orange and blue so they don't read as sensors
-const thermostatReferences: IMeasurementReference[] = [
+const thermostatReferences: IMeasurementReference<IClimateMeasurementType>[] = [
   {measurement: 'heatingSetpoint', color: '#b4380f'},
   {measurement: 'coolingSetpoint', color: '#1f4fb8'}
 ];
@@ -92,7 +98,7 @@ const isFreezer = (label: string): boolean => /freezer/i.test(label);
 const isFridge = (label: string): boolean => !isFreezer(label) && /fridge|refrigerator|kegerator/i.test(label);
 
 // display order of the climate page's charts
-export const measurementGroups: IMeasurementGroup[] = [
+export const measurementGroups: IMeasurementGroup<IClimateMeasurementType>[] = [
   {id: 'fridge', anchor: 'fridges', measurement: 'temperature', includes: isFridge},
   {id: 'freezer', anchor: 'freezers', measurement: 'temperature', includes: isFreezer},
   {id: 'rooms', anchor: 'rooms', measurement: 'temperature', includes: label => !isFridge(label) && !isFreezer(label), references: thermostatReferences},
@@ -104,18 +110,33 @@ export const measurementGroups: IMeasurementGroup[] = [
  * The climate page's charts for a location: the fixed groups, with one rooms chart per HA floor after the combined
  * rooms chart. Every floor's chart shows the thermostat's setpoints, as the combined one does.
  */
-export const getMeasurementGroups = (floors: IFloorGroup[]): IMeasurementGroup[] => measurementGroups.flatMap(group => {
+export const getMeasurementGroups = (floors: IFloorGroup[]): IMeasurementGroup<IClimateMeasurementType>[] => measurementGroups.flatMap(group => {
   if (group.id !== 'rooms') {
     return [group];
   }
-  const floorGroups = floors.map((floor): IMeasurementGroup => ({id: `rooms-${floor.key}`, anchor: `rooms-${floor.key}`, measurement: group.measurement, includes: group.includes, references: thermostatReferences, floor: floor}));
+  const floorGroups = floors.map((floor): IMeasurementGroup<IClimateMeasurementType> => ({id: `rooms-${floor.key}`, anchor: `rooms-${floor.key}`, measurement: group.measurement, includes: group.includes, references: thermostatReferences, floor: floor}));
   return [group, ...floorGroups];
 });
 
+/**
+ * The energy page's charts: every metered plug on one chart to compare loads; the Powerwall's flows (solar, home, grid,
+ * battery - far larger than any plug) on their own; its charge over the backup reserve; and each solar panel, whose
+ * average is worth keeping as the baseline a weak or shaded panel falls below.
+ */
+export const energyGroups: IMeasurementGroup<IEnergyMeasurementType>[] = [
+  {id: 'plugs', anchor: 'plugs', measurement: 'power', includes: () => true, titleKey: 'dashboard.energy.group.plugs', hideAverage: true},
+  {id: 'flow', anchor: 'flow', measurement: 'powerFlow', includes: () => true, titleKey: 'dashboard.energy.group.flow', hideAverage: true},
+  {id: 'powerwall', anchor: 'powerwall', measurement: 'batteryCharge', includes: () => true, titleKey: 'dashboard.energy.group.powerwall', hideAverage: true, references: [{measurement: 'batteryReserve', color: '#b4380f'}]},
+  {id: 'panels', anchor: 'panels', measurement: 'solarPanels', includes: () => true, titleKey: 'dashboard.energy.group.panels'}
+];
+
 /** a chart's title translation key and values */
-export const getMeasurementGroupTitle = (group: IMeasurementGroup): [string, Record<string, string>] => (group.floor
-  ? ['dashboard.climate.group.roomsOnFloor', {floor: group.floor.name}]
-  : [`dashboard.climate.group.${group.id}`, {}]);
+export const getMeasurementGroupTitle = (group: IMeasurementGroup): [string, Record<string, string>] => {
+  if (group.floor) {
+    return ['dashboard.climate.group.roomsOnFloor', {floor: group.floor.name}];
+  }
+  return [group.titleKey ?? `dashboard.climate.group.${group.id}`, {}];
+};
 
 export const getSeriesKey = (s: {deviceId: string; componentId: string}): string => `${s.deviceId}/${s.componentId}`;
 

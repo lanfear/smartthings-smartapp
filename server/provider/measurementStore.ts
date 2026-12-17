@@ -120,10 +120,19 @@ const getHealthHistory = async (locationId: string, deviceId: string, since: num
   };
 };
 
-const isBackfilled = async (locationId: string): Promise<boolean> => !!(await (await getClient()).get(`${backfilledPrefix}${locationId}`));
+// the measurements a location's backfill covered while it was one flag per location (`${backfilledPrefix}${locationId}`),
+// before each measurement got its own - so adding a measurement type backfills just that one
+const locationWideBackfill: IMeasurementType[] = ['temperature', 'humidity', 'battery', 'heatingSetpoint', 'coolingSetpoint'];
 
-const markBackfilled = async (locationId: string): Promise<void> => {
-  await (await getClient()).set(`${backfilledPrefix}${locationId}`, new Date().toISOString());
+/** whether the measurement's one-time history backfill has run for the location */
+const isBackfilled = async (locationId: string, measurement: IMeasurementType): Promise<boolean> => {
+  const client = await getClient();
+  return !!(await client.get(`${backfilledPrefix}${locationId}-${measurement}`))
+    || (locationWideBackfill.includes(measurement) && !!(await client.get(`${backfilledPrefix}${locationId}`)));
+};
+
+const markBackfilled = async (locationId: string, measurement: IMeasurementType): Promise<void> => {
+  await (await getClient()).set(`${backfilledPrefix}${locationId}-${measurement}`, new Date().toISOString());
 };
 
 export default {

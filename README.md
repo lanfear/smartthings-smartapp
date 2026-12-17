@@ -54,13 +54,14 @@ CLIENT_RUNTIME_BASEURL= # optional, path prefix when the dashboard is served bel
 ## What the dashboard shows from Home Assistant
 
 - **Rooms** are HA areas, except one named `Invisible`. A device or scene shows in its entity's area, else its device's area.
+- **Energy** charts power use: every plug that meters power on one chart; the Powerwall's solar, home, grid and battery flows on another (grid + import / − export, battery + discharge / − charge); the Powerwall's charge over its backup reserve; and each solar panel.
 - **Floors** are HA floors, ordered by their level: the Home tiles, Activity and room cards group by them, and Climate adds a temperature chart per floor after the combined rooms chart.
 - **Devices** are `light`, `switch` and `fan` entities (switches), `lock` entities and motion/occupancy/presence binary sensors. Entities that are disabled, hidden, or config/diagnostic entities don't show: marking an entity hidden in HA takes it off the dashboard.
 - **Rule apps** are the automations made from our room lighting blueprint. Pausing one turns the automation off.
 - **Labels** in HA (Settings > Labels) tune what shows, matched by name in any case. With neither, everything above shows as usual. On an area or a device they cover everything in it; hidden wins over read-only.
   - `DashboardHidden`: left off the dashboard everywhere (rooms, Home, Climate, Activity), and its measurements aren't recorded
   - `DashboardReadOnly`: shown with its live state and a 🛡️, but it can't be switched, run or paused from the dashboard; room-wide Off and Dim skip it
-  - `Holiday`: shown as usual, with a 🎄 so it stands out
+  - `Holiday`: shown as usual, with a 🎄 in place of its icon so it stands out (in the corner on lock and motion tiles, whose icon is their state)
 - A light an active room rule is controlling, and that rule, both show 🔗.
 
 ## Everyday development instructions

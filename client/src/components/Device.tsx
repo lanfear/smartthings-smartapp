@@ -1,12 +1,19 @@
 import React from 'react';
 import {useDrag} from 'react-dnd';
-import global, {fanIcon, haIconEmoji, lightIcon, linkIcon, showControlCaptions} from '../constants/global';
+import global, {fanIcon, haIconEmoji, lightIcon, linkIcon, offlineIcon, showControlCaptions} from '../constants/global';
 import {createDragConfig, IDragAndDropType} from '../factories/dragAndDropFactory';
 import {isFan} from '../factories/houseFactory';
 import {ControlContainer, ControlLogo, ControlStatus} from '../factories/styleFactory';
 import type {IActiveControl} from '../types/interfaces';
 import type {IDevice, Nullable} from '../types/sharedContracts';
-import CornerIcons, {labelIcons} from './CornerIcons';
+import CornerIcons, {holidayLogo, labelIcons} from './CornerIcons';
+
+// HA's states for a device it can't reach or read. the tile keeps its icon, with ⚠️ in its corner and '?' as its
+// caption (the full word doesn't fit)
+const offlineStates = ['unavailable', 'unknown'];
+const isOffline = (device: IDevice): boolean => offlineStates.includes(device.value);
+const statusText = (device: IDevice): string => (isOffline(device) ? '?' : device.value);
+const offlineIcons = (device: IDevice): string[] => (isOffline(device) ? [offlineIcon] : []);
 
 const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, isLocked, isLinkedActive, isLockedActive}) => {
   const [collected, drag] = useDrag(() => (createDragConfig(IDragAndDropType.Device, device.deviceId, device.label, !device.readOnly)));
@@ -28,14 +35,14 @@ const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, is
     >
       {/* <span>{t('dashboard.switch.header.deviceId')}: {device.deviceId}</span> */}
       <ControlLogo>
-        {(device.haIcon ? haIconEmoji[device.haIcon] : null) ?? (isFan(device) ? fanIcon : lightIcon)}
+        {holidayLogo(device, (device.haIcon ? haIconEmoji[device.haIcon] : null) ?? (isFan(device) ? fanIcon : lightIcon))}
       </ControlLogo>
       {showControlCaptions && (
         <ControlStatus>
-          {device.value}
+          {statusText(device)}
         </ControlStatus>
       )}
-      <CornerIcons icons={[...(isLocked ? [linkIcon] : []), ...labelIcons(device)]} />
+      <CornerIcons icons={[...offlineIcons(device), ...(isLocked ? [linkIcon] : []), ...labelIcons(device)]} />
     </ControlContainer>
   ) : deviceType === 'Lock' ? (
     <ControlContainer
@@ -51,13 +58,13 @@ const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, is
       onTouchEnd={() => setActiveDevice(null)}
     >
       {/* <span>{t('dashboard.lock.header.deviceId')}: {device.deviceId}</span> */}
-      <CornerIcons icons={labelIcons(device)} />
+      <CornerIcons icons={[...offlineIcons(device), ...labelIcons(device, true)]} />
       <ControlLogo>
         {device.value === 'locked' ? '🔒' : '🔓'}
       </ControlLogo>
       {showControlCaptions && (
         <ControlStatus>
-          {device.value}
+          {statusText(device)}
         </ControlStatus>
       )}
     </ControlContainer>
@@ -77,13 +84,13 @@ const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, is
       isLockedActive={isLockedActive}
     >
       {/* <span>{t('dashboard.motion.header.deviceId')}: {device.deviceId}</span> */}
-      <CornerIcons icons={labelIcons(device)} />
+      <CornerIcons icons={[...offlineIcons(device), ...labelIcons(device, true)]} />
       <ControlLogo>
         {device.value === 'active' ? '🏃' : '🧍'}
       </ControlLogo>
       {showControlCaptions && (
         <ControlStatus>
-          {device.value}
+          {statusText(device)}
         </ControlStatus>
       )}
     </ControlContainer>

@@ -3,7 +3,7 @@ import {useTranslation} from 'react-i18next';
 import {Link, useLocation, useNavigate} from 'react-router-dom';
 import global from '../constants/global';
 import {getFloorGroups} from '../factories/floorFactory';
-import {getMeasurementGroupTitle, getMeasurementGroups} from '../factories/measurementFactory';
+import {energyGroups, getMeasurementGroupTitle, getMeasurementGroups} from '../factories/measurementFactory';
 import getLocations from '../operations/getLocations';
 import {useDeviceData} from '../store/DeviceContextStore';
 import {setLocation, useLocationContextStore} from '../store/LocationContextStore';
@@ -106,6 +106,16 @@ const NavMenu: React.FC = () => {
           key: g.id,
           label: t(...getMeasurementGroupTitle(g)),
           to: `/${global.routing.dashboardSegment}/${locationId}/climate#${g.anchor}`
+        }))}
+      />
+      <NavHoverMenu
+        label="Energy"
+        to={`/${global.routing.dashboardSegment}/${locationId}/energy`}
+        isSelected={routeLocation.pathname.endsWith('/energy')}
+        items={energyGroups.map(g => ({
+          key: g.id,
+          label: t(...getMeasurementGroupTitle(g)),
+          to: `/${global.routing.dashboardSegment}/${locationId}/energy#${g.anchor}`
         }))}
       />
       <Link

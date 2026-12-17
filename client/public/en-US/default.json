@@ -52,6 +52,15 @@
         "installedAppId": "Installed App ID"
       }
     },
+    "energy": {
+      "sectionName": "Energy",
+      "group": {
+        "plugs": "Power - Plugs",
+        "flow": "Power - Solar, home, grid and battery",
+        "powerwall": "Battery - Powerwall charge",
+        "panels": "Solar - Panels"
+      }
+    },
     "climate": {
       "sectionName": "Climate",
       "group": {
@@ -64,7 +73,8 @@
       },
       "reference": {
         "heatingSetpoint": "Heat setpoint",
-        "coolingSetpoint": "Cool setpoint"
+        "coolingSetpoint": "Cool setpoint",
+        "batteryReserve": "Backup reserve"
       },
       "range": {
         "6h": "6h",
