@@ -92,8 +92,10 @@ export interface IResponseLocation {
   apps: IResponseApps;
 }
 
-// power: metered plugs and the like; homePower: the whole home's use (the Powerwall's load), on its own scale. both in W
-export type IMeasurementType = 'temperature' | 'humidity' | 'battery' | 'heatingSetpoint' | 'coolingSetpoint' | 'power' | 'homePower';
+// power (W): metered plugs and the like. powerFlow (W): the Powerwall's solar, home, grid and battery flows.
+// solarPanels (W): each panel's microinverter. batteryCharge / batteryReserve (%): the Powerwall's charge and backup reserve
+export type IMeasurementType = 'temperature' | 'humidity' | 'battery' | 'heatingSetpoint' | 'coolingSetpoint'
+  | 'power' | 'powerFlow' | 'solarPanels' | 'batteryCharge' | 'batteryReserve';
 
 // one reading per device *component* that reports the measurement (multi-sensors may report on a non-main component)
 export interface IMeasurementReading {
