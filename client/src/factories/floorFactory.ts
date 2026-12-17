@@ -16,6 +16,18 @@ export const getRoomShortName = (roomName: Nullable<string> | undefined): string
   return parts.length > 1 ? parts.slice(1).join(' - ') : parts[0];
 };
 
+/** a short floor tag from HA's level, for tight spots like the room card badge: 'B' below ground ('B2' further down),
+ * 'G' at ground level, '1F', '2F'... above; the floor's name when it has no level */
+export const getFloorShortName = (floor: IFloor): string => {
+  if (floor.level === null) {
+    return floor.name;
+  }
+  if (floor.level < 0) {
+    return floor.level === -1 ? 'B' : `B${-floor.level}`;
+  }
+  return floor.level === 0 ? 'G' : `${floor.level}F`;
+};
+
 // location data cached in localStorage from before floors were added won't have them, until the next real fetch
 export const getFloors = (location: IResponseLocation): IFloor[] => (location as Partial<IResponseLocation>).floors ?? [];
 
