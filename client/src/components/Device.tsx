@@ -8,6 +8,10 @@ import type {IActiveControl} from '../types/interfaces';
 import type {IDevice, Nullable} from '../types/sharedContracts';
 import CornerIcons, {holidayLogo, labelIcons} from './CornerIcons';
 
+// HA's states for a device it can't reach, shortened on the tile: the full word doesn't fit
+const offlineStates = ['unavailable', 'unknown'];
+const statusText = (value: string): string => (offlineStates.includes(value) ? '?' : value);
+
 const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, isLocked, isLinkedActive, isLockedActive}) => {
   const [collected, drag] = useDrag(() => (createDragConfig(IDragAndDropType.Device, device.deviceId, device.label, !device.readOnly)));
 
@@ -32,7 +36,7 @@ const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, is
       </ControlLogo>
       {showControlCaptions && (
         <ControlStatus>
-          {device.value}
+          {statusText(device.value)}
         </ControlStatus>
       )}
       <CornerIcons icons={[...(isLocked ? [linkIcon] : []), ...labelIcons(device)]} />
@@ -57,7 +61,7 @@ const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, is
       </ControlLogo>
       {showControlCaptions && (
         <ControlStatus>
-          {device.value}
+          {statusText(device.value)}
         </ControlStatus>
       )}
     </ControlContainer>
@@ -83,7 +87,7 @@ const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, is
       </ControlLogo>
       {showControlCaptions && (
         <ControlStatus>
-          {device.value}
+          {statusText(device.value)}
         </ControlStatus>
       )}
     </ControlContainer>
