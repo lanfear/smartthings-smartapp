@@ -1,5 +1,5 @@
 import type {IMeasurementHistoryPoint, IMeasurementHistorySeries, IMeasurementReading, IMeasurementType, IResponseMeasurementHistory, Nullable} from '../types/sharedContracts';
-import {thermostatFloorId, type IFloorGroup} from './floorFactory';
+import type {IFloorGroup} from './floorFactory';
 
 // anything with points - a sensor's history series, or a derived line like the group average
 export interface IPointSeries {
@@ -102,16 +102,13 @@ export const measurementGroups: IMeasurementGroup[] = [
 
 /**
  * The climate page's charts for a location: the fixed groups, with one rooms chart per HA floor after the combined
- * rooms chart. The thermostat's setpoints go on its floor's chart.
+ * rooms chart. Every floor's chart shows the thermostat's setpoints, as the combined one does.
  */
 export const getMeasurementGroups = (floors: IFloorGroup[]): IMeasurementGroup[] => measurementGroups.flatMap(group => {
   if (group.id !== 'rooms') {
     return [group];
   }
-  const floorGroups = floors.map((floor): IMeasurementGroup => {
-    const perFloor: IMeasurementGroup = {id: `rooms-${floor.key}`, anchor: `rooms-${floor.key}`, measurement: group.measurement, includes: group.includes, floor: floor};
-    return floor.key === thermostatFloorId ? {...perFloor, references: thermostatReferences} : perFloor;
-  });
+  const floorGroups = floors.map((floor): IMeasurementGroup => ({id: `rooms-${floor.key}`, anchor: `rooms-${floor.key}`, measurement: group.measurement, includes: group.includes, references: thermostatReferences, floor: floor}));
   return [group, ...floorGroups];
 });
 
