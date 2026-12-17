@@ -17,10 +17,10 @@ export const fanIcon = '🌀';
 // switch tile icons for some of the icons HA gives entities (Material Design Icon names) - these win over the entity
 // type, so setting an entity's icon in HA changes its tile. Add one here to recognise another
 export const haIconEmoji: Record<string, string> = {
-  'mdi:water': '💦',
-  'mdi:water-off': '💦',
-  'mdi:sprinkler': '💦',
-  'mdi:sprinkler-variant': '💦',
+  'mdi:water': '💧',
+  'mdi:water-off': '💧',
+  'mdi:sprinkler': '💧',
+  'mdi:sprinkler-variant': '💧',
   'mdi:fan': fanIcon,
   'mdi:ceiling-fan': fanIcon
 };
