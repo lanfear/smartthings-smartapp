@@ -1,7 +1,7 @@
 import {createClient} from 'redis';
-import type {IMeasurementHistoryPoint, IMeasurementType, Nullable} from 'types/sharedContracts';
-import redisErrorListener from './redisErrorListener';
-import settings from './settings';
+import type {IMeasurementHistoryPoint, IMeasurementType, Nullable} from 'types/sharedContracts.js';
+import redisErrorListener from './redisErrorListener.js';
+import settings from './settings.js';
 
 // one sorted set per device component + measurement: score = epoch ms, member = `${epoch}:${value}`.
 // re-recording the same sensor report produces the same member, so polling more often than a sensor reports is a no-op

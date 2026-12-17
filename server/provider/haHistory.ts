@@ -1,5 +1,5 @@
-import type {Nullable} from 'types/sharedContracts';
-import {callHaRest} from './haClient';
+import type {Nullable} from 'types/sharedContracts.js';
+import {callHaRest} from './haClient.js';
 
 // one state from /api/history/period with minimal_response. The first per entity is the state in effect at the
 // window's start, stamped with the start time

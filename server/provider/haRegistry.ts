@@ -1,7 +1,7 @@
 import type {HassConfig, HassEntity} from 'home-assistant-js-websocket';
-import type {IHaArea, IHaDevice, IHaEntityEntry, IHaFloor, IHaLabel} from 'types/homeAssistant';
-import type {ISseEventType, Nullable} from 'types/sharedContracts';
-import {callHaWs} from './haClient';
+import type {IHaArea, IHaDevice, IHaEntityEntry, IHaFloor, IHaLabel} from 'types/homeAssistant.js';
+import type {ISseEventType, Nullable} from 'types/sharedContracts.js';
+import {callHaWs} from './haClient.js';
 
 // entity domains the dashboard shows as switches, and the binary_sensor device classes it shows as motion sensors
 export const switchDomains = ['light', 'switch', 'fan'];

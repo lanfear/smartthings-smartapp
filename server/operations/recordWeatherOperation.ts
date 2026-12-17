@@ -1,6 +1,6 @@
-import {haStoreLocationId, type IHaSnapshot} from '../provider/haRegistry';
-import weatherStore, {type IWeatherField} from '../provider/weatherStore';
-import readWeatherFromHaOperation from './readWeatherFromHaOperation';
+import {haStoreLocationId, type IHaSnapshot} from '../provider/haRegistry.js';
+import weatherStore, {type IWeatherField} from '../provider/weatherStore.js';
+import readWeatherFromHaOperation from './readWeatherFromHaOperation.js';
 
 /**
  * Store the current outdoor readings from Home Assistant's weather entity, under the HA store key. Called on every

@@ -1,8 +1,8 @@
 import type {HassEntity, HassEvent} from 'home-assistant-js-websocket';
-import type {ISseEvent, ISseRuleEvent, Nullable} from 'types/sharedContracts';
-import {getHaConnection} from './haClient';
-import {deviceTypeOf, deviceValueOf, domainOf} from './haRegistry';
-import sse from './sse';
+import type {ISseEvent, ISseRuleEvent, Nullable} from 'types/sharedContracts.js';
+import {getHaConnection} from './haClient.js';
+import {deviceTypeOf, deviceValueOf, domainOf} from './haRegistry.js';
+import sse from './sse.js';
 
 interface IHaStateChangedData {
   entity_id: string;

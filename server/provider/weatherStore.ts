@@ -1,7 +1,7 @@
 import {createClient} from 'redis';
-import type {IMeasurementHistoryPoint, Nullable} from 'types/sharedContracts';
-import redisErrorListener from './redisErrorListener';
-import settings from './settings';
+import type {IMeasurementHistoryPoint, Nullable} from 'types/sharedContracts.js';
+import redisErrorListener from './redisErrorListener.js';
+import settings from './settings.js';
 
 // outdoor readings recorded from the SmartThings location weather service, which only reports the current values.
 // stored in the vendor's units (°C, km/h) and converted to the location's scale on read

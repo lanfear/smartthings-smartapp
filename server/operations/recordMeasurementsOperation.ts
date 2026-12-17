@@ -1,11 +1,11 @@
-import type {IMeasurementHistoryPoint, IMeasurementType} from 'types/sharedContracts';
-import {measurementTypes} from '../constants/measurements';
-import {readHaHistory} from '../provider/haHistory';
-import {haStoreLocationId, readHaSnapshot, type IHaSnapshot} from '../provider/haRegistry';
-import measurementStore from '../provider/measurementStore';
-import settings from '../provider/settings';
-import listMeasurementEntitiesFromHaOperation from './listMeasurementEntitiesFromHaOperation';
-import recordWeatherOperation from './recordWeatherOperation';
+import type {IMeasurementHistoryPoint, IMeasurementType} from 'types/sharedContracts.js';
+import {measurementTypes} from '../constants/measurements.js';
+import {readHaHistory} from '../provider/haHistory.js';
+import {haStoreLocationId, readHaSnapshot, type IHaSnapshot} from '../provider/haRegistry.js';
+import measurementStore from '../provider/measurementStore.js';
+import settings from '../provider/settings.js';
+import listMeasurementEntitiesFromHaOperation from './listMeasurementEntitiesFromHaOperation.js';
+import recordWeatherOperation from './recordWeatherOperation.js';
 
 /* eslint-disable no-console */
 

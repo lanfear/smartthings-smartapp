@@ -1,6 +1,6 @@
-import type {IDevice, IResponseLocation, IScene, ISwitchKind} from 'types/sharedContracts';
-import {deviceTypeOf, deviceValueOf, domainOf, isDimmable, readHaSnapshot, withLabelFlags} from '../provider/haRegistry';
-import readRuleAppsFromHaOperation from './readRuleAppsFromHaOperation';
+import type {IDevice, IResponseLocation, IScene, ISwitchKind} from 'types/sharedContracts.js';
+import {deviceTypeOf, deviceValueOf, domainOf, isDimmable, readHaSnapshot, withLabelFlags} from '../provider/haRegistry.js';
+import readRuleAppsFromHaOperation from './readRuleAppsFromHaOperation.js';
 
 /**
  * The location's rooms, devices, scenes and rule apps, from Home Assistant. Rooms are HA areas. Devices and scenes are

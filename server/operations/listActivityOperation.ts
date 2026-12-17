@@ -1,8 +1,8 @@
 import type {HassEntity} from 'home-assistant-js-websocket';
-import type {IActivityDevice, IActivityKind, IActivityPeriod, IResponseActivity, Nullable} from 'types/sharedContracts';
-import {readHaHistory, type IHaHistoryState} from '../provider/haHistory';
-import {domainOf, isMotionSensor, readHaSnapshot, switchDomains} from '../provider/haRegistry';
-import {clampHistoryHours} from './listMeasurementHistoryOperation';
+import type {IActivityDevice, IActivityKind, IActivityPeriod, IResponseActivity, Nullable} from 'types/sharedContracts.js';
+import {readHaHistory, type IHaHistoryState} from '../provider/haHistory.js';
+import {domainOf, isMotionSensor, readHaSnapshot, switchDomains} from '../provider/haRegistry.js';
+import {clampHistoryHours} from './listMeasurementHistoryOperation.js';
 
 const msPerHour = 60 * 60 * 1000;
 

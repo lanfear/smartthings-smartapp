@@ -1,7 +1,7 @@
 import type {HassEntity} from 'home-assistant-js-websocket';
-import type {IHaEntityEntry, IHaState} from 'types/homeAssistant';
-import type {IMeasurementReading, IMeasurementType, Nullable} from 'types/sharedContracts';
-import {readHaSnapshot, type IHaSnapshot} from '../provider/haRegistry';
+import type {IHaEntityEntry, IHaState} from 'types/homeAssistant.js';
+import type {IMeasurementReading, IMeasurementType, Nullable} from 'types/sharedContracts.js';
+import {readHaSnapshot, type IHaSnapshot} from '../provider/haRegistry.js';
 
 // one entity reporting a measurement. SmartThings' device + component maps onto HA's device + entity, so a
 // thermostat's temperature sensor and its climate entity (with the setpoints) share a deviceId, as they did

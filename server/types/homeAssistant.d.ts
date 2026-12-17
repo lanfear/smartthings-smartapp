@@ -1,6 +1,6 @@
 // the parts of Home Assistant's websocket/REST responses we read - not complete, see the HA developer docs for the rest.
 import type {HassEntity} from 'home-assistant-js-websocket';
-import type {Nullable} from './sharedContracts';
+import type {Nullable} from './sharedContracts.js';
 
 // an entity's state. the library's type predates last_reported (HA 2024.3): when the entity last reported, even an
 // unchanged value

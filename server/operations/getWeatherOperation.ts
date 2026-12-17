@@ -1,9 +1,9 @@
-import type {IResponseWeather} from 'types/sharedContracts';
-import {celsiusToScale, kmhToScale, mmToScale} from '../factories/weatherFactory';
-import {haStoreLocationId, readHaSnapshot} from '../provider/haRegistry';
-import weatherStore from '../provider/weatherStore';
-import {clampHistoryHours} from './listMeasurementHistoryOperation';
-import readWeatherFromHaOperation from './readWeatherFromHaOperation';
+import type {IResponseWeather} from 'types/sharedContracts.js';
+import {celsiusToScale, kmhToScale, mmToScale} from '../factories/weatherFactory.js';
+import {haStoreLocationId, readHaSnapshot} from '../provider/haRegistry.js';
+import weatherStore from '../provider/weatherStore.js';
+import {clampHistoryHours} from './listMeasurementHistoryOperation.js';
+import readWeatherFromHaOperation from './readWeatherFromHaOperation.js';
 
 const msPerHour = 60 * 60 * 1000;
 
