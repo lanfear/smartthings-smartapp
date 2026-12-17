@@ -54,7 +54,7 @@ CLIENT_RUNTIME_BASEURL= # optional, path prefix when the dashboard is served bel
 ## What the dashboard shows from Home Assistant
 
 - **Rooms** are HA areas, except one named `Invisible`. A device or scene shows in its entity's area, else its device's area.
-- **Energy** charts power use: every plug that meters power on one chart, and the whole home's use (the Powerwall's load) on its own. Solar production comes later.
+- **Energy** charts power use: every plug that meters power on one chart; the Powerwall's solar, home, grid and battery flows on another (grid + import / − export, battery + discharge / − charge); the Powerwall's charge over its backup reserve; and each solar panel.
 - **Floors** are HA floors, ordered by their level: the Home tiles, Activity and room cards group by them, and Climate adds a temperature chart per floor after the combined rooms chart.
 - **Devices** are `light`, `switch` and `fan` entities (switches), `lock` entities and motion/occupancy/presence binary sensors. Entities that are disabled, hidden, or config/diagnostic entities don't show: marking an entity hidden in HA takes it off the dashboard.
 - **Rule apps** are the automations made from our room lighting blueprint. Pausing one turns the automation off.
