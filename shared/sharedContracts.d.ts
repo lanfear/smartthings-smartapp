@@ -46,12 +46,16 @@ export interface IScene {
 }
 
 // a switch, lock or motion sensor and its current value of that capability
+// a switch's HA entity type: light.*, fan.* or switch.* (plugs, relays and the like)
+export type ISwitchKind = 'light' | 'fan' | 'switch';
+
 export interface IDevice {
   deviceId: string;
   label: string;
   roomId?: string; // unset when the device isn't in a room
   value: string; // switch: 'on' | 'off', lock: 'locked' | 'unlocked', motion: 'active' | 'inactive'
   dimmable?: boolean; // switches only: whether it takes a level (switchLevel setLevel)
+  kind?: ISwitchKind; // switches only: its HA entity type
   readOnly?: boolean; // set (true) when the DashboardReadOnly label applies: shown with its state, but not controllable
   holiday?: boolean; // set (true) when the Holiday label applies
 }

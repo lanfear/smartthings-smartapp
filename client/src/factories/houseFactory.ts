@@ -1,10 +1,12 @@
-import type {Nullable} from '../types/sharedContracts';
+import type {IDevice, Nullable} from '../types/sharedContracts';
 
 // house summary helpers for the Home page tiles - everything here leans on this house's naming conventions (floors
 // come from Home Assistant, see floorFactory.ts): fans are '... Ceiling Fan' (their lights are '... Ceiling Fan Light'), and the current fridge/freezer sensors carry a
 // ZS<n> tag ('Environment - Fridge - Kitchen ZS1') - the untagged ones are older sensors they replaced
 
-export const isFan = (label: string): boolean => /\bfan\b(?!\s*light)/i.test(label);
+// a fan is HA's fan.* entity type; location data cached from before kind was sent falls back to the name ('... Ceiling Fan',
+// not '... Ceiling Fan Light')
+export const isFan = (device: IDevice): boolean => (device.kind ? device.kind === 'fan' : /\bfan\b(?!\s*light)/i.test(device.label));
 
 const applianceTag = /\bZS\d+\b/i;
 const appliancePattern = /fridge|freezer|refrigerator|kegerator/i;
