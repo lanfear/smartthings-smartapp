@@ -182,7 +182,14 @@ server.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
 });
 
 /* Start listening at your defined PORT */
-server.listen(settings.hostPort, settings.hostName, () => {
+// express 5 passes a failed listen (eg. the port is in use) to this callback too: without the check the server would
+// log that it's up, keep its HA connection and serve nothing
+server.listen(settings.hostPort, settings.hostName, (error?: Error) => {
+  if (error) {
+    // eslint-disable-next-line no-console
+    console.error(`Server could not listen at http://${settings.hostName}:${settings.hostPort}:`, error.message);
+    process.exit(1);
+  }
   // eslint-disable-next-line no-console
   console.log(`Server is up and running at http://${settings.hostName}:${settings.hostPort}`);
   startMeasurementRecording();
