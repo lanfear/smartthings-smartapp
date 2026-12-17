@@ -1,7 +1,7 @@
 import {createClient} from 'redis';
-import type {IMeasurementHistoryPoint, IMeasurementType, Nullable} from 'types/sharedContracts';
-import redisErrorListener from './redisErrorListener';
-import settings from './settings';
+import type {IMeasurementHistoryPoint, IMeasurementType, Nullable} from 'types/sharedContracts.js';
+import redisErrorListener from './redisErrorListener.js';
+import settings from './settings.js';
 
 // one sorted set per device component + measurement: score = epoch ms, member = `${epoch}:${value}`.
 // re-recording the same sensor report produces the same member, so polling more often than a sensor reports is a no-op
@@ -34,7 +34,13 @@ const getClient = async (): Promise<typeof redisMeasurementStore> => {
   return redisMeasurementStore;
 };
 
-const seriesKey = (locationId: string, measurement: IMeasurementType, deviceId: string, componentId: string): string => `${seriesPrefix}${locationId}-${measurement}-${deviceId}-${componentId}`;
+// a series is keyed by its HA entity's registry id (seriesId), which stays the same when the entity id is renamed
+const seriesKey = (locationId: string, measurement: IMeasurementType, seriesId: string): string => `${seriesPrefix}${locationId}-${measurement}-entity-${seriesId}`;
+// the key series had before: by HA device id + entity id, so renaming the entity id started a new, empty series
+const legacySeriesKey = (locationId: string, measurement: IMeasurementType, deviceId: string, entityId: string): string => `${seriesPrefix}${locationId}-${measurement}-${deviceId}-${entityId}`;
+// a legacy key nothing has written for this long is deleted once copied. until then a server still running the older
+// code (they share this redis) may be writing and reading it, so it's kept and copied again each poll
+const legacyQuietMs = 2 * msPerDay;
 const healthKey = (locationId: string, deviceId: string): string => `${healthPrefix}${locationId}-${deviceId}`;
 
 const splitMember = (member: string): Nullable<[number, string]> => {
@@ -71,25 +77,47 @@ const trimToRetention = async (key: string): Promise<void> => {
 };
 
 /** store points for one series and trim it to the retention window */
-const addPoints = async (locationId: string, measurement: IMeasurementType, deviceId: string, componentId: string, points: IMeasurementHistoryPoint[]): Promise<void> => {
+const addPoints = async (locationId: string, measurement: IMeasurementType, seriesId: string, points: IMeasurementHistoryPoint[]): Promise<void> => {
   if (!points.length) {
     return;
   }
-  const key = seriesKey(locationId, measurement, deviceId, componentId);
+  const key = seriesKey(locationId, measurement, seriesId);
   await (await getClient()).zAdd(key, points.map(p => ({score: p.epoch, value: `${p.epoch}:${p.value}`})));
   await trimToRetention(key);
 };
 
 /** points for one series recorded at or after `since`, oldest first */
-const getPoints = async (locationId: string, measurement: IMeasurementType, deviceId: string, componentId: string, since: number): Promise<IMeasurementHistoryPoint[]> => {
-  const members = await (await getClient()).zRangeByScore(seriesKey(locationId, measurement, deviceId, componentId), since, '+inf');
+const getPoints = async (locationId: string, measurement: IMeasurementType, seriesId: string, since: number): Promise<IMeasurementHistoryPoint[]> => {
+  const members = await (await getClient()).zRangeByScore(seriesKey(locationId, measurement, seriesId), since, '+inf');
   return members.map(parsePoint).filter((p): p is IMeasurementHistoryPoint => !!p);
 };
 
 /** the most recent point recorded strictly before `before`, or null if there isn't one */
-const getLastPointBefore = async (locationId: string, measurement: IMeasurementType, deviceId: string, componentId: string, before: number): Promise<Nullable<IMeasurementHistoryPoint>> => {
-  const member = await getLastMemberBefore(seriesKey(locationId, measurement, deviceId, componentId), before);
+const getLastPointBefore = async (locationId: string, measurement: IMeasurementType, seriesId: string, before: number): Promise<Nullable<IMeasurementHistoryPoint>> => {
+  const member = await getLastMemberBefore(seriesKey(locationId, measurement, seriesId), before);
   return member ? parsePoint(member) : null;
+};
+
+/**
+ * Copies a series recorded under its legacy key (HA device id + entity id) into its registry id key. Points are the
+ * same members in both, so copying again is a no-op. The legacy key is deleted once nothing has written it for
+ * legacyQuietMs. Returns how many points were copied.
+ */
+const adoptLegacySeries = async (locationId: string, measurement: IMeasurementType, deviceId: string, entityId: string, seriesId: string): Promise<number> => {
+  const client = await getClient();
+  const legacyKey = legacySeriesKey(locationId, measurement, deviceId, entityId);
+  const points = await client.zRangeWithScores(legacyKey, 0, -1);
+  if (!points.length) {
+    return 0;
+  }
+  const key = seriesKey(locationId, measurement, seriesId);
+  await client.zAdd(key, points);
+  await trimToRetention(key);
+  const newest = points[points.length - 1].score;
+  if (Date.now() - newest > legacyQuietMs) {
+    await client.del(legacyKey);
+  }
+  return points.length;
 };
 
 /**
@@ -137,6 +165,7 @@ const markBackfilled = async (locationId: string, measurement: IMeasurementType)
 
 export default {
   addPoints,
+  adoptLegacySeries,
   getPoints,
   getLastPointBefore,
   recordHealth,

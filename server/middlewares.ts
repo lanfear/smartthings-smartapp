@@ -1,7 +1,7 @@
 import type {ErrorRequestHandler, RequestParamHandler} from 'express';
 import {IpFilter as ipFilter} from 'express-ipfilter';
 import {StatusCodes} from 'http-status-codes';
-import settings from './provider/settings';
+import settings from './provider/settings.js';
 
 export const localOnlyMiddleware = ipFilter(settings.localIps, {mode: 'allow'});
 

@@ -1,6 +1,6 @@
 import {StatusCodes} from 'http-status-codes';
-import ReturnResultError from '../exceptions/returnResultError';
-import {readHaSnapshot, type IHaSnapshot} from '../provider/haRegistry';
+import ReturnResultError from '../exceptions/returnResultError.js';
+import {readHaSnapshot, type IHaSnapshot} from '../provider/haRegistry.js';
 
 const assertControllableIn = ({isListed, isReadOnly}: IHaSnapshot, entityId: string): void => {
   if (!isListed(entityId)) {

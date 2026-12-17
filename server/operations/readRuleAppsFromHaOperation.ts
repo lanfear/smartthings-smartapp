@@ -1,8 +1,8 @@
-import type {IHaAutomationConfig, IHaBlueprintInput, IHaBlueprintList, IHaDuration} from 'types/homeAssistant';
-import type {DeviceContext, IApp, IIntervalUnit, IRuleSummary, IRuleSwitchLevelInfo} from 'types/sharedContracts';
-import {callHaRest, callHaWs} from '../provider/haClient';
-import {withLabelFlags, type IHaSnapshot} from '../provider/haRegistry';
-import reEnableStore from '../provider/reEnableStore';
+import type {IHaAutomationConfig, IHaBlueprintInput, IHaBlueprintList, IHaDuration} from 'types/homeAssistant.js';
+import type {DeviceContext, IApp, IIntervalUnit, IRuleSummary, IRuleSwitchLevelInfo} from 'types/sharedContracts.js';
+import {callHaRest, callHaWs} from '../provider/haClient.js';
+import {withLabelFlags, type IHaSnapshot} from '../provider/haRegistry.js';
+import reEnableStore from '../provider/reEnableStore.js';
 
 // our blueprint, recognised by its source_url, so it's found whatever path it was imported to in HA
 const ruleBlueprintFileName = 'daylight_nightlight_room.yaml';

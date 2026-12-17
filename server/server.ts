@@ -1,39 +1,33 @@
-import fs from 'fs';
-import path from 'path';
-import * as dotenv from 'dotenv';
-// .env files live in server/, one level up from the compiled server/build/server.js
-const serverDir = path.resolve(__dirname, '..');
-const envLocalPath = path.join(serverDir, '.env.local');
-dotenv.config({path: fs.existsSync(envLocalPath) ? envLocalPath : path.join(serverDir, '.env'), quiet: true});
-// eslint-disable-next-line import/order -- after dotenv.config, so modules reading process.env at load see server/.env
+// first, so modules reading process.env as they load see server/.env (see loadEnv.ts)
+import './loadEnv.js';
 import cors from 'cors';
 import express, {type NextFunction, type Request, type Response} from 'express';
 import {StatusCodes} from 'http-status-codes';
-import type {IDeviceCommand, IResponseLocations, IResponseMeasurements, IRuleComponentType} from 'types/sharedContracts';
-import {isMeasurementType} from './constants/measurements';
-import ReturnResultError from './exceptions/returnResultError';
-import {localOnlyMiddleware} from './middlewares';
-import {assertDashboardAutomationControllable, assertDashboardControllable} from './operations/assertDashboardControllableOperation';
-import {executeDeviceCommandOnHa, executeSceneOnHa} from './operations/executeHaCommandOperation';
-import getWeatherOperation from './operations/getWeatherOperation';
-import listActivityOperation from './operations/listActivityOperation';
-import {listMeasurementReadingsFromHaOperation} from './operations/listMeasurementEntitiesFromHaOperation';
-import listMeasurementHistoryOperation from './operations/listMeasurementHistoryOperation';
-import readLocationFromHaOperation from './operations/readLocationFromHaOperation';
-import {startMeasurementRecording} from './operations/recordMeasurementsOperation';
-import {cancelReEnableRuleTimers, reEnableRuleAfterDelay, restoreReEnableRuleTimers} from './operations/reEnableRuleAfterDelayOperation';
-import setHaAutomationEnabledOperation from './operations/setHaAutomationEnabledOperation';
-import {getHaConnection} from './provider/haClient';
-import {startHaEventForwarding} from './provider/haEvents';
-import {haStoreLocationId, readHaSnapshot} from './provider/haRegistry';
-import settings from './provider/settings';
-import sse from './provider/sse';
+import type {IDeviceCommand, IResponseLocations, IResponseMeasurements, IRuleComponentType} from 'types/sharedContracts.js';
+import {isMeasurementType} from './constants/measurements.js';
+import ReturnResultError from './exceptions/returnResultError.js';
+import {localOnlyMiddleware} from './middlewares.js';
+import {assertDashboardAutomationControllable, assertDashboardControllable} from './operations/assertDashboardControllableOperation.js';
+import {executeDeviceCommandOnHa, executeSceneOnHa} from './operations/executeHaCommandOperation.js';
+import getWeatherOperation from './operations/getWeatherOperation.js';
+import listActivityOperation from './operations/listActivityOperation.js';
+import {listMeasurementReadingsFromHaOperation} from './operations/listMeasurementEntitiesFromHaOperation.js';
+import listMeasurementHistoryOperation from './operations/listMeasurementHistoryOperation.js';
+import readLocationFromHaOperation from './operations/readLocationFromHaOperation.js';
+import {startMeasurementRecording} from './operations/recordMeasurementsOperation.js';
+import {cancelReEnableRuleTimers, reEnableRuleAfterDelay, restoreReEnableRuleTimers} from './operations/reEnableRuleAfterDelayOperation.js';
+import setHaAutomationEnabledOperation from './operations/setHaAutomationEnabledOperation.js';
+import {getHaConnection} from './provider/haClient.js';
+import {startHaEventForwarding} from './provider/haEvents.js';
+import {haStoreLocationId, readHaSnapshot} from './provider/haRegistry.js';
+import settings from './provider/settings.js';
+import sse from './provider/sse.js';
 
 const server = express();
 
 server.use(cors()); // TODO: this could be improved
 server.use(express.json());
-// server.use(express.static(path.join(__dirname, '../public')));
+// server.use(express.static(path.join(import.meta.dirname, '../public')));
 
 server.use('/', localOnlyMiddleware);
 server.get('/locations', async (req, res) => {
@@ -188,7 +182,14 @@ server.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
 });
 
 /* Start listening at your defined PORT */
-server.listen(settings.hostPort, settings.hostName, () => {
+// express 5 passes a failed listen (eg. the port is in use) to this callback too: without the check the server would
+// log that it's up, keep its HA connection and serve nothing
+server.listen(settings.hostPort, settings.hostName, (error?: Error) => {
+  if (error) {
+    // eslint-disable-next-line no-console
+    console.error(`Server could not listen at http://${settings.hostName}:${settings.hostPort}:`, error.message);
+    process.exit(1);
+  }
   // eslint-disable-next-line no-console
   console.log(`Server is up and running at http://${settings.hostName}:${settings.hostPort}`);
   startMeasurementRecording();

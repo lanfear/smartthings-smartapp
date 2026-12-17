@@ -1,7 +1,7 @@
 import {StatusCodes} from 'http-status-codes';
-import ReturnResultError from '../exceptions/returnResultError';
-import {callHaRest, callHaWs} from '../provider/haClient';
-import type {IHaState} from '../types/homeAssistant';
+import ReturnResultError from '../exceptions/returnResultError.js';
+import {callHaRest, callHaWs} from '../provider/haClient.js';
+import type {IHaState} from '../types/homeAssistant.js';
 
 /**
  * Turn the HA automation whose config id is `automationId` (a rule app's installedAppId) on or off. HA keeps that state

@@ -1,7 +1,7 @@
 import type {HassEntity} from 'home-assistant-js-websocket';
-import type {IMeasurementHistoryPoint, Nullable} from 'types/sharedContracts';
-import {callHaWs} from '../provider/haClient';
-import type {IHaSnapshot} from '../provider/haRegistry';
+import type {IMeasurementHistoryPoint, Nullable} from 'types/sharedContracts.js';
+import {callHaWs} from '../provider/haClient.js';
+import type {IHaSnapshot} from '../provider/haRegistry.js';
 
 /* eslint-disable no-console */
 

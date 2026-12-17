@@ -1,9 +1,9 @@
-import type {IMeasurementHistoryPoint, IMeasurementOfflineInterval, IMeasurementType, IResponseMeasurementHistory} from 'types/sharedContracts';
-import measurementSettings from '../constants/measurements';
-import {haStoreLocationId} from '../provider/haRegistry';
-import measurementStore, {type IHealthHistory} from '../provider/measurementStore';
-import settings from '../provider/settings';
-import listMeasurementEntitiesFromHaOperation from './listMeasurementEntitiesFromHaOperation';
+import type {IMeasurementHistoryPoint, IMeasurementOfflineInterval, IMeasurementType, IResponseMeasurementHistory} from 'types/sharedContracts.js';
+import measurementSettings from '../constants/measurements.js';
+import {haStoreLocationId} from '../provider/haRegistry.js';
+import measurementStore, {type IHealthHistory} from '../provider/measurementStore.js';
+import settings from '../provider/settings.js';
+import listMeasurementEntitiesFromHaOperation from './listMeasurementEntitiesFromHaOperation.js';
 
 const msPerMinute = 60 * 1000;
 const msPerHour = 60 * msPerMinute;
@@ -77,7 +77,7 @@ const listMeasurementHistoryOperation = async (locationId: string, measurement: 
     toOfflineIntervals(await measurementStore.getHealthHistory(haStoreLocationId, id, since), since)
   ] as const)));
 
-  const series = await Promise.all(entities.map(async ({deviceId, componentId, label, roomId, unit}) => {
+  const series = await Promise.all(entities.map(async ({deviceId, componentId, seriesId, label, roomId, unit}) => {
     const offline = offlineByDevice.get(deviceId) ?? [];
     const offlineAtSince = offline.some(o => o.from <= since && (o.to === null || o.to > since));
     return {
@@ -86,8 +86,8 @@ const listMeasurementHistoryOperation = async (locationId: string, measurement: 
       label: label,
       ...(roomId ? {roomId} : {}),
       unit: unit,
-      points: bucketPoints(await measurementStore.getPoints(haStoreLocationId, measurement, deviceId, componentId, since), bucketMs),
-      leadIn: offlineAtSince ? null : await measurementStore.getLastPointBefore(haStoreLocationId, measurement, deviceId, componentId, since),
+      points: bucketPoints(await measurementStore.getPoints(haStoreLocationId, measurement, seriesId, since), bucketMs),
+      leadIn: offlineAtSince ? null : await measurementStore.getLastPointBefore(haStoreLocationId, measurement, seriesId, since),
       offline: offline
     };
   }));

@@ -1,4 +1,4 @@
-import type {Nullable} from 'types/sharedContracts';
+import type {Nullable} from 'types/sharedContracts.js';
 
 const fahrenheitFactor = 1.8;
 const fahrenheitOffset = 32;

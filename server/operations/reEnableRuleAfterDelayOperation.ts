@@ -1,7 +1,7 @@
-import ReturnResultError from '../exceptions/returnResultError';
-import reEnableStore, {type IReEnableEntry} from '../provider/reEnableStore';
-import settings from '../provider/settings';
-import setHaAutomationEnabledOperation from './setHaAutomationEnabledOperation';
+import ReturnResultError from '../exceptions/returnResultError.js';
+import reEnableStore, {type IReEnableEntry} from '../provider/reEnableStore.js';
+import settings from '../provider/settings.js';
+import setHaAutomationEnabledOperation from './setHaAutomationEnabledOperation.js';
 
 /* eslint-disable no-console */
 

@@ -1,9 +1,9 @@
 import {StatusCodes} from 'http-status-codes';
-import type {IDeviceCommand} from 'types/sharedContracts';
-import ReturnResultError from '../exceptions/returnResultError';
-import {callHaRest} from '../provider/haClient';
-import {domainOf, switchDomains} from '../provider/haRegistry';
-import type {IHaState} from '../types/homeAssistant';
+import type {IDeviceCommand} from 'types/sharedContracts.js';
+import ReturnResultError from '../exceptions/returnResultError.js';
+import {callHaRest} from '../provider/haClient.js';
+import {domainOf, switchDomains} from '../provider/haRegistry.js';
+import type {IHaState} from '../types/homeAssistant.js';
 
 interface IHaService {
   domain: string;

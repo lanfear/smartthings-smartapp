@@ -1,6 +1,6 @@
 import {createConnection, createLongLivedTokenAuth, ERR_CANNOT_CONNECT, ERR_INVALID_AUTH, type Connection, type MessageBase} from 'home-assistant-js-websocket';
-import type {Nullable} from 'types/sharedContracts';
-import settings from './settings';
+import type {Nullable} from 'types/sharedContracts.js';
+import settings from './settings.js';
 
 // the library rejects with bare numeric codes - turn the ones we expect into something readable
 const describeConnectError = (e: unknown): Error => new Error(

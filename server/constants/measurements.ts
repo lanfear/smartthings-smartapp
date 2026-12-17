@@ -1,4 +1,4 @@
-import type {IMeasurementType} from 'types/sharedContracts';
+import type {IMeasurementType} from 'types/sharedContracts.js';
 
 export interface IMeasurementDefinition {
   capability: string;

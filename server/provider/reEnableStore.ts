@@ -1,6 +1,6 @@
 import {createClient} from 'redis';
-import redisErrorListener from './redisErrorListener';
-import settings from './settings';
+import redisErrorListener from './redisErrorListener.js';
+import settings from './settings.js';
 
 // one hash holding every pending timed re-enable: field = `${installedAppId}:${ruleComponent}`, value = IReEnableEntry JSON.
 // Persisted so a server restart can restore its timers, and so the dashboard can show when a pause ends. Re-enables of

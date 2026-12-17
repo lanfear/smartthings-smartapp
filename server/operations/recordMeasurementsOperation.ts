@@ -1,11 +1,11 @@
-import type {IMeasurementHistoryPoint, IMeasurementType} from 'types/sharedContracts';
-import {measurementTypes} from '../constants/measurements';
-import {readHaHistory} from '../provider/haHistory';
-import {haStoreLocationId, readHaSnapshot, type IHaSnapshot} from '../provider/haRegistry';
-import measurementStore from '../provider/measurementStore';
-import settings from '../provider/settings';
-import listMeasurementEntitiesFromHaOperation from './listMeasurementEntitiesFromHaOperation';
-import recordWeatherOperation from './recordWeatherOperation';
+import type {IMeasurementHistoryPoint, IMeasurementType} from 'types/sharedContracts.js';
+import {measurementTypes} from '../constants/measurements.js';
+import {readHaHistory} from '../provider/haHistory.js';
+import {haStoreLocationId, readHaSnapshot, type IHaSnapshot} from '../provider/haRegistry.js';
+import measurementStore from '../provider/measurementStore.js';
+import settings from '../provider/settings.js';
+import listMeasurementEntitiesFromHaOperation from './listMeasurementEntitiesFromHaOperation.js';
+import recordWeatherOperation from './recordWeatherOperation.js';
 
 /* eslint-disable no-console */
 
@@ -18,9 +18,9 @@ export const recordCurrentMeasurements = async (snapshot: IHaSnapshot): Promise<
   const healthByDevice = new Map<string, {online: boolean; changedAt: number}>();
   for (const measurement of measurementTypes) {
     const entities = await listMeasurementEntitiesFromHaOperation(measurement, snapshot);
-    await Promise.all(entities.map(async ({deviceId, componentId, value, reportedAt}) => {
+    await Promise.all(entities.map(async ({seriesId, value, reportedAt}) => {
       if (value !== null && reportedAt !== null) {
-        await measurementStore.addPoints(haStoreLocationId, measurement, deviceId, componentId, [{epoch: reportedAt, value: value}]);
+        await measurementStore.addPoints(haStoreLocationId, measurement, seriesId, [{epoch: reportedAt, value: value}]);
       }
     }));
     entities.forEach(({deviceId, available, changedAt}) => {
@@ -52,7 +52,7 @@ const backfillMeasurement = async (snapshot: IHaSnapshot, measurement: IMeasurem
       const value = Number(s.state) * entity.scale; // in the unit the live readings use (eg. kW recorded as W)
       return s.state?.trim() && Number.isFinite(epoch) && Number.isFinite(value) ? [{epoch, value}] : [];
     });
-    await measurementStore.addPoints(haStoreLocationId, measurement, entity.deviceId, entity.componentId, points);
+    await measurementStore.addPoints(haStoreLocationId, measurement, entity.seriesId, points);
     return Math.min(...points.map(p => p.epoch));
   }));
   const oldest = Math.min(...oldestPerEntity);
@@ -80,6 +80,23 @@ export const backfillMeasurements = async (snapshot: IHaSnapshot): Promise<void>
   console.info('Backfilled measurement history [', pending.join(', '), '] from Home Assistant back to [', Number.isFinite(oldest) ? new Date(oldest).toISOString() : 'no history', ']');
 };
 
+/**
+ * Brings series recorded under their legacy keys (HA device id + entity id) over to their registry id keys. Runs every
+ * poll while a server on the older code (sharing this redis) may still write legacy keys; a no-op once they're gone.
+ */
+export const adoptLegacyMeasurementSeries = async (snapshot: IHaSnapshot): Promise<void> => {
+  let copied = 0;
+  for (const measurement of measurementTypes) {
+    const entities = await listMeasurementEntitiesFromHaOperation(measurement, snapshot);
+    for (const {deviceId, componentId, seriesId} of entities) {
+      copied += await measurementStore.adoptLegacySeries(haStoreLocationId, measurement, deviceId, componentId, seriesId);
+    }
+  }
+  if (copied) {
+    console.info('Copied [', copied, '] recorded measurement points from legacy keys to registry id keys');
+  }
+};
+
 let recording = false;
 
 const recordFromHa = async (): Promise<void> => {
@@ -89,6 +106,12 @@ const recordFromHa = async (): Promise<void> => {
   recording = true;
   try {
     const snapshot = await readHaSnapshot();
+    try {
+      // before the backfill, so history recorded under legacy keys isn't mistaken for missing
+      await adoptLegacyMeasurementSeries(snapshot);
+    } catch (e) {
+      console.warn('Copying measurement history from legacy keys failed, will retry', e);
+    }
     try {
       await backfillMeasurements(snapshot);
     } catch (e) {
@@ -113,6 +136,10 @@ const recordFromHa = async (): Promise<void> => {
 export const startMeasurementRecording = (): void => {
   if (settings.measurementPollMinutes <= 0) {
     console.info('Measurement recording disabled (MEASUREMENT_POLL_MINUTES is 0)');
+    // still bring recorded history over to the registry id keys once, so it can be read
+    void readHaSnapshot().then(adoptLegacyMeasurementSeries).catch((e: unknown) => {
+      console.warn('Copying measurement history from legacy keys failed', e);
+    });
     return;
   }
   console.info('Recording measurements every [', settings.measurementPollMinutes, '] minutes, keeping [', settings.measurementRetentionDays, '] days');

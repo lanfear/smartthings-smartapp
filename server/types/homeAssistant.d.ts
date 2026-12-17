@@ -1,6 +1,6 @@
 // the parts of Home Assistant's websocket/REST responses we read - not complete, see the HA developer docs for the rest.
 import type {HassEntity} from 'home-assistant-js-websocket';
-import type {Nullable} from './sharedContracts';
+import type {Nullable} from './sharedContracts.js';
 
 // an entity's state. the library's type predates last_reported (HA 2024.3): when the entity last reported, even an
 // unchanged value
@@ -36,6 +36,7 @@ export interface IHaDevice {
 
 // config/entity_registry/list
 export interface IHaEntityEntry {
+  id: string; // the registry's own id for the entity: unlike entity_id, it doesn't change when the entity is renamed
   entity_id: string;
   device_id: Nullable<string>;
   area_id: Nullable<string>; // set only when the entity overrides its device's area
