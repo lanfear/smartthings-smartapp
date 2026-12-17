@@ -49,19 +49,19 @@ export const historyRanges: IHistoryRange[] = [
   {id: '30d', hours: 720, bucketMinutes: 240}
 ];
 
-export const measurementTypes: IMeasurementType[] = ['temperature', 'humidity', 'battery', 'heatingSetpoint', 'coolingSetpoint', 'power', 'homePower'];
+export const measurementTypes: IMeasurementType[] = ['temperature', 'humidity', 'battery', 'heatingSetpoint', 'coolingSetpoint', 'power', 'powerFlow', 'solarPanels', 'batteryCharge', 'batteryReserve'];
 
 // the climate page's measurements; the energy page has the power ones
 export type IClimateMeasurementType = Exclude<IMeasurementType, IEnergyMeasurementType>;
-export type IEnergyMeasurementType = 'power' | 'homePower';
+export type IEnergyMeasurementType = 'power' | 'powerFlow' | 'solarPanels' | 'batteryCharge' | 'batteryReserve';
 
 // rooms-<floorId>: the per-floor rooms charts, see getMeasurementGroups
-export type IMeasurementGroupId = 'fridge' | 'freezer' | 'rooms' | 'humidity' | 'battery' | `rooms-${string}` | 'plugs' | 'home';
+export type IMeasurementGroupId = 'fridge' | 'freezer' | 'rooms' | 'humidity' | 'battery' | `rooms-${string}` | 'plugs' | 'flow' | 'powerwall' | 'panels';
 
 // a measurement drawn over a group's sensors as context (e.g. thermostat setpoints over room temps). it must share the
 // group's unit. it isn't a sensor, so it's never in the average or the compare picker, and it's always on the chart
-export interface IMeasurementReference {
-  measurement: IClimateMeasurementType;
+export interface IMeasurementReference<M extends IMeasurementType = IMeasurementType> {
+  measurement: M;
   color: string;
 }
 
@@ -83,12 +83,12 @@ export interface IMeasurementGroup<M extends IMeasurementType = IMeasurementType
   titleKey?: string; // the chart title's translation key, when it isn't dashboard.climate.group.<id>
   hideAverage?: boolean; // no group average line: averaging unrelated loads (eg. plugs) means nothing
   includes: (seriesLabel: string) => boolean;
-  references?: IMeasurementReference[];
+  references?: IMeasurementReference<M>[];
   floor?: IFloorGroup; // a per-floor chart: only the sensors in rooms on this HA floor (the thermostat counts as thermostatFloorId)
 }
 
 // heat/cool keep their conventional warm/cool hues, darker than the sensor palette's orange and blue so they don't read as sensors
-const thermostatReferences: IMeasurementReference[] = [
+const thermostatReferences: IMeasurementReference<IClimateMeasurementType>[] = [
   {measurement: 'heatingSetpoint', color: '#b4380f'},
   {measurement: 'coolingSetpoint', color: '#1f4fb8'}
 ];
@@ -119,12 +119,15 @@ export const getMeasurementGroups = (floors: IFloorGroup[]): IMeasurementGroup<I
 });
 
 /**
- * The energy page's charts: every metered plug on one chart to compare loads, and the whole home's use (far larger)
- * on its own scale.
+ * The energy page's charts: every metered plug on one chart to compare loads; the Powerwall's flows (solar, home, grid,
+ * battery - far larger than any plug) on their own; its charge over the backup reserve; and each solar panel, whose
+ * average is worth keeping as the baseline a weak or shaded panel falls below.
  */
 export const energyGroups: IMeasurementGroup<IEnergyMeasurementType>[] = [
   {id: 'plugs', anchor: 'plugs', measurement: 'power', includes: () => true, titleKey: 'dashboard.energy.group.plugs', hideAverage: true},
-  {id: 'home', anchor: 'home', measurement: 'homePower', includes: () => true, titleKey: 'dashboard.energy.group.home', hideAverage: true}
+  {id: 'flow', anchor: 'flow', measurement: 'powerFlow', includes: () => true, titleKey: 'dashboard.energy.group.flow', hideAverage: true},
+  {id: 'powerwall', anchor: 'powerwall', measurement: 'batteryCharge', includes: () => true, titleKey: 'dashboard.energy.group.powerwall', hideAverage: true, references: [{measurement: 'batteryReserve', color: '#b4380f'}]},
+  {id: 'panels', anchor: 'panels', measurement: 'solarPanels', includes: () => true, titleKey: 'dashboard.energy.group.panels'}
 ];
 
 /** a chart's title translation key and values */

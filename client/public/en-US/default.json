@@ -56,7 +56,9 @@
       "sectionName": "Energy",
       "group": {
         "plugs": "Power - Plugs",
-        "home": "Power - Whole home"
+        "flow": "Power - Solar, home, grid and battery",
+        "powerwall": "Battery - Powerwall charge",
+        "panels": "Solar - Panels"
       }
     },
     "climate": {
@@ -71,7 +73,8 @@
       },
       "reference": {
         "heatingSetpoint": "Heat setpoint",
-        "coolingSetpoint": "Cool setpoint"
+        "coolingSetpoint": "Cool setpoint",
+        "batteryReserve": "Backup reserve"
       },
       "range": {
         "6h": "6h",

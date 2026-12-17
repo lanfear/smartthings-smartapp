@@ -15,7 +15,7 @@ import {readStorage, writeStorage} from '../factories/storageFactory';
 import {DashboardChipToggle, DashboardTitle} from '../factories/styleFactory';
 import {useDeviceData, useLocationIdParam} from '../store/DeviceContextStore';
 import {useMeasurementHistoryStore, useMeasurementStore, type IMeasurementHistoryStore, type IMeasurementStore} from '../store/MeasurementContextStore';
-import type {IResponseMeasurementHistory} from '../types/sharedContracts';
+import type {IMeasurementReading, IResponseMeasurementHistory} from '../types/sharedContracts';
 import LocationRequiredHint from './LocationRequiredHint';
 import MeasurementGroupSection from './MeasurementGroupSection';
 
@@ -42,7 +42,7 @@ const isShowingStaleRange = (history: IResponseMeasurementHistory | undefined, i
   && !!history
   && Math.round((history.until - history.since) / msPerHour) !== range.hours;
 
-/** power use over time: the metered plugs on one chart for comparison, and the whole home on its own (see energyGroups) */
+/** power and the solar/battery system over time: plugs, the Powerwall's flows and charge, and each solar panel (see energyGroups) */
 const DashboardEnergy: React.FC = () => {
   const {t} = useTranslation();
   useLocationIdParam();
@@ -57,20 +57,46 @@ const DashboardEnergy: React.FC = () => {
   // one explicit call per measurement (hooks can't run in a loop) - `satisfies` fails the build if one is missing here
   const currentByMeasurement = {
     power: useMeasurementStore('power'),
-    homePower: useMeasurementStore('homePower')
+    powerFlow: useMeasurementStore('powerFlow'),
+    solarPanels: useMeasurementStore('solarPanels'),
+    batteryCharge: useMeasurementStore('batteryCharge'),
+    batteryReserve: useMeasurementStore('batteryReserve')
   } satisfies Record<IEnergyMeasurementType, IMeasurementStore>;
   const historyByMeasurement = {
     power: useMeasurementHistoryStore('power', historyOptions),
-    homePower: useMeasurementHistoryStore('homePower', historyOptions)
+    powerFlow: useMeasurementHistoryStore('powerFlow', historyOptions),
+    solarPanels: useMeasurementHistoryStore('solarPanels', historyOptions),
+    batteryCharge: useMeasurementHistoryStore('batteryCharge', historyOptions),
+    batteryReserve: useMeasurementHistoryStore('batteryReserve', historyOptions)
   } satisfies Record<IEnergyMeasurementType, IMeasurementHistoryStore>;
 
   // memoized on the stores' own (stable) data so a section only rebuilds its chart when its own data changes
   const powerReadings = currentByMeasurement.power.measurementData.readings;
-  const homePowerReadings = currentByMeasurement.homePower.measurementData.readings;
-  const readingsByGroup = useMemo(() => {
-    const readingsByMeasurement = {power: powerReadings, homePower: homePowerReadings};
-    return new Map(energyGroups.map(group => [group.id, readingsByMeasurement[group.measurement].filter(r => group.includes(getSeriesLabel(r)))]));
-  }, [powerReadings, homePowerReadings]);
+  const powerFlowReadings = currentByMeasurement.powerFlow.measurementData.readings;
+  const solarPanelsReadings = currentByMeasurement.solarPanels.measurementData.readings;
+  const batteryChargeReadings = currentByMeasurement.batteryCharge.measurementData.readings;
+  const batteryReserveReadings = currentByMeasurement.batteryReserve.measurementData.readings;
+  const readingsByMeasurement = useMemo(() => ({
+    power: powerReadings,
+    powerFlow: powerFlowReadings,
+    solarPanels: solarPanelsReadings,
+    batteryCharge: batteryChargeReadings,
+    batteryReserve: batteryReserveReadings
+  } satisfies Record<IEnergyMeasurementType, IMeasurementReading[]>), [powerReadings, powerFlowReadings, solarPanelsReadings, batteryChargeReadings, batteryReserveReadings]);
+  const readingsByGroup = useMemo(() => new Map(energyGroups.map(group => [
+    group.id,
+    readingsByMeasurement[group.measurement].filter(r => group.includes(getSeriesLabel(r)))
+  ])), [readingsByMeasurement]);
+
+  // reference lines (the backup reserve) only need their history - the groups' own measurements get theirs per section below
+  const batteryReserveHistory = historyByMeasurement.batteryReserve.historyData;
+  const referencesByGroup = useMemo(() => {
+    const referenceHistory: Partial<Record<IEnergyMeasurementType, IResponseMeasurementHistory>> = {batteryReserve: batteryReserveHistory};
+    return new Map(energyGroups.map(group => [
+      group.id,
+      (group.references ?? []).map(ref => ({...ref, readings: readingsByMeasurement[ref.measurement], history: referenceHistory[ref.measurement] ?? null}))
+    ]));
+  }, [readingsByMeasurement, batteryReserveHistory]);
 
   const roomNames = useMemo(() => new Map(deviceData.rooms.map(r => [r.roomId, r.name])), [deviceData.rooms]);
 
@@ -126,7 +152,7 @@ const DashboardEnergy: React.FC = () => {
               group={group}
               readings={readings}
               history={data.historyData ?? null}
-              references={[]}
+              references={referencesByGroup.get(group.id) ?? []}
               range={range}
               roomNames={roomNames}
               dimmed={isShowingStaleRange(data.historyData, data.isValidating, range)}
