@@ -6,7 +6,7 @@ import {isFan} from '../factories/houseFactory';
 import {ControlContainer, ControlLogo, ControlStatus} from '../factories/styleFactory';
 import type {IActiveControl} from '../types/interfaces';
 import type {IDevice, Nullable} from '../types/sharedContracts';
-import CornerIcons, {labelIcons} from './CornerIcons';
+import CornerIcons, {holidayLogo, labelIcons} from './CornerIcons';
 
 const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, isLocked, isLinkedActive, isLockedActive}) => {
   const [collected, drag] = useDrag(() => (createDragConfig(IDragAndDropType.Device, device.deviceId, device.label, !device.readOnly)));
@@ -28,7 +28,7 @@ const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, is
     >
       {/* <span>{t('dashboard.switch.header.deviceId')}: {device.deviceId}</span> */}
       <ControlLogo>
-        {(device.haIcon ? haIconEmoji[device.haIcon] : null) ?? (isFan(device) ? fanIcon : lightIcon)}
+        {holidayLogo(device, (device.haIcon ? haIconEmoji[device.haIcon] : null) ?? (isFan(device) ? fanIcon : lightIcon))}
       </ControlLogo>
       {showControlCaptions && (
         <ControlStatus>
@@ -51,7 +51,7 @@ const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, is
       onTouchEnd={() => setActiveDevice(null)}
     >
       {/* <span>{t('dashboard.lock.header.deviceId')}: {device.deviceId}</span> */}
-      <CornerIcons icons={labelIcons(device)} />
+      <CornerIcons icons={labelIcons(device, true)} />
       <ControlLogo>
         {device.value === 'locked' ? '🔒' : '🔓'}
       </ControlLogo>
@@ -77,7 +77,7 @@ const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, is
       isLockedActive={isLockedActive}
     >
       {/* <span>{t('dashboard.motion.header.deviceId')}: {device.deviceId}</span> */}
-      <CornerIcons icons={labelIcons(device)} />
+      <CornerIcons icons={labelIcons(device, true)} />
       <ControlLogo>
         {device.value === 'active' ? '🏃' : '🧍'}
       </ControlLogo>

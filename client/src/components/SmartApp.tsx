@@ -5,7 +5,7 @@ import {createDragConfig, IDragAndDropType} from '../factories/dragAndDropFactor
 import {ControlContainer, ControlLogo, ControlStatus} from '../factories/styleFactory';
 import type {IActiveControl} from '../types/interfaces';
 import type {IApp, Nullable} from '../types/sharedContracts';
-import CornerIcons, {labelIcons} from './CornerIcons';
+import CornerIcons, {holidayLogo, labelIcons} from './CornerIcons';
 
 const SmartApp: React.FC<ISmartAppProps> = ({app, isRuleEnabled, setActiveDevice}) => {
   const [collected, drag] = useDrag(() => (createDragConfig(IDragAndDropType.App, app.installedAppId, app.displayName, !app.readOnly)));
@@ -25,7 +25,7 @@ const SmartApp: React.FC<ISmartAppProps> = ({app, isRuleEnabled, setActiveDevice
     >
       <CornerIcons icons={labelIcons(app)} />
       <ControlLogo>
-        🤖
+        {holidayLogo(app, '🤖')}
       </ControlLogo>
       {showControlCaptions && (
         <ControlStatus>

@@ -6,7 +6,7 @@ import {ControlContainer, ControlLogo, ControlStatus} from '../factories/styleFa
 import executeScene from '../operations/executeScene';
 import {revalidateDeviceDataForLocation} from '../store/DeviceContextStore';
 import type {IScene} from '../types/sharedContracts';
-import CornerIcons, {labelIcons} from './CornerIcons';
+import CornerIcons, {holidayLogo, labelIcons} from './CornerIcons';
 
 const Scene: React.FC<ISceneProps> = ({scene, locationId}) => {
   const [executing, setExecuting] = useState(false);
@@ -37,7 +37,7 @@ const Scene: React.FC<ISceneProps> = ({scene, locationId}) => {
     >
       <CornerIcons icons={labelIcons(scene)} />
       <ControlLogo>
-        {executing ? '⏳' : '▶️'}
+        {executing ? '⏳' : holidayLogo(scene, '▶️')}
       </ControlLogo>
       <ControlStatus>
         {scene.sceneName}

@@ -61,7 +61,7 @@ CLIENT_RUNTIME_BASEURL= # optional, path prefix when the dashboard is served bel
 - **Labels** in HA (Settings > Labels) tune what shows, matched by name in any case. With neither, everything above shows as usual. On an area or a device they cover everything in it; hidden wins over read-only.
   - `DashboardHidden`: left off the dashboard everywhere (rooms, Home, Climate, Activity), and its measurements aren't recorded
   - `DashboardReadOnly`: shown with its live state and a 🛡️, but it can't be switched, run or paused from the dashboard; room-wide Off and Dim skip it
-  - `Holiday`: shown as usual, with a 🎄 so it stands out
+  - `Holiday`: shown as usual, with a 🎄 in place of its icon so it stands out (in the corner on lock and motion tiles, whose icon is their state)
 - A light an active room rule is controlling, and that rule, both show 🔗.
 
 ## Everyday development instructions
