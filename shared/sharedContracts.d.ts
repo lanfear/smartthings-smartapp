@@ -92,7 +92,8 @@ export interface IResponseLocation {
   apps: IResponseApps;
 }
 
-export type IMeasurementType = 'temperature' | 'humidity' | 'battery' | 'heatingSetpoint' | 'coolingSetpoint';
+// power: metered plugs and the like; homePower: the whole home's use (the Powerwall's load), on its own scale. both in W
+export type IMeasurementType = 'temperature' | 'humidity' | 'battery' | 'heatingSetpoint' | 'coolingSetpoint' | 'power' | 'homePower';
 
 // one reading per device *component* that reports the measurement (multi-sensors may report on a non-main component)
 export interface IMeasurementReading {
@@ -102,7 +103,7 @@ export interface IMeasurementReading {
   componentLabel?: string; // only set for non-main components
   roomId?: string;
   value: Nullable<number>; // null when the device hasn't reported or its status couldn't be read
-  unit: Nullable<string>; // 'F' | 'C' for temperature and setpoints, '%' for humidity and battery, as reported by the device
+  unit: Nullable<string>; // 'F' | 'C' for temperature and setpoints, '%' for humidity and battery, 'W' for power
   timestamp: Nullable<string>; // ISO-8601 time of the last reported value
   healthState: Nullable<string>; // 'ONLINE' | 'OFFLINE' | 'UNKNOWN'
 }

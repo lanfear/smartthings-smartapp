@@ -11,7 +11,9 @@ export const measurementDefinitions: Record<IMeasurementType, IMeasurementDefini
   humidity: {capability: 'relativeHumidityMeasurement', attribute: 'humidity'},
   battery: {capability: 'battery', attribute: 'battery'},
   heatingSetpoint: {capability: 'thermostatHeatingSetpoint', attribute: 'heatingSetpoint'},
-  coolingSetpoint: {capability: 'thermostatCoolingSetpoint', attribute: 'coolingSetpoint'}
+  coolingSetpoint: {capability: 'thermostatCoolingSetpoint', attribute: 'coolingSetpoint'},
+  power: {capability: 'powerMeter', attribute: 'power'},
+  homePower: {capability: 'powerMeter', attribute: 'power'}
 };
 
 export const measurementTypes = Object.keys(measurementDefinitions) as IMeasurementType[];

@@ -54,6 +54,8 @@ export interface IHaSnapshot {
   states: HassEntity[];
   // the entity's HA device, else null (template sensors and the like have none)
   deviceIdOf: (entityId: string) => Nullable<string>;
+  // the entity's registry entry, else null (entities outside the registry have none)
+  entryOf: (entityId: string) => Nullable<IHaEntityEntry>;
   // the entity's area (its own, else its device's) when that area is shown, else null
   areaOf: (entityId: string) => Nullable<string>;
   // whether the entity belongs on the dashboard: in the registry, not disabled or hidden (in HA, or by the
@@ -111,6 +113,7 @@ export const readHaSnapshot = async (): Promise<IHaSnapshot> => {
     floors: floors,
     states: states,
     deviceIdOf: entityId => entryById.get(entityId)?.device_id ?? null,
+    entryOf: entityId => entryById.get(entityId) ?? null,
     areaOf: entityId => {
       const entry = entryById.get(entityId);
       const areaId = entry ? rawAreaOf(entry) : null;

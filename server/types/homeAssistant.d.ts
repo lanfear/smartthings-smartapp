@@ -45,6 +45,8 @@ export interface IHaEntityEntry {
   hidden_by: Nullable<string>;
   disabled_by: Nullable<string>;
   labels: string[]; // label ids
+  platform: string; // the integration, eg. 'mqtt', 'powerwall'
+  translation_key: Nullable<string>; // the integration's own name for the entity's role, eg. 'load_instant_power'
 }
 
 // a blueprint input, or a section of inputs (which nests its own `input`)
