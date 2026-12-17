@@ -1,6 +1,6 @@
 import React from 'react';
 import {useDrag} from 'react-dnd';
-import global, {fanIcon, lightIcon, linkIcon, showControlCaptions} from '../constants/global';
+import global, {fanIcon, haIconEmoji, lightIcon, linkIcon, showControlCaptions} from '../constants/global';
 import {createDragConfig, IDragAndDropType} from '../factories/dragAndDropFactory';
 import {isFan} from '../factories/houseFactory';
 import {ControlContainer, ControlLogo, ControlStatus} from '../factories/styleFactory';
@@ -28,7 +28,7 @@ const Device: React.FC<IDeviceProps> = ({device, deviceType, setActiveDevice, is
     >
       {/* <span>{t('dashboard.switch.header.deviceId')}: {device.deviceId}</span> */}
       <ControlLogo>
-        {isFan(device) ? fanIcon : lightIcon}
+        {(device.haIcon ? haIconEmoji[device.haIcon] : null) ?? (isFan(device) ? fanIcon : lightIcon)}
       </ControlLogo>
       {showControlCaptions && (
         <ControlStatus>

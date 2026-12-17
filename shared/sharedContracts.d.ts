@@ -56,6 +56,7 @@ export interface IDevice {
   value: string; // switch: 'on' | 'off', lock: 'locked' | 'unlocked', motion: 'active' | 'inactive'
   dimmable?: boolean; // switches only: whether it takes a level (switchLevel setLevel)
   kind?: ISwitchKind; // switches only: its HA entity type
+  haIcon?: string; // switches only: the icon HA gives it (eg. 'mdi:water'), when it sets one
   readOnly?: boolean; // set (true) when the DashboardReadOnly label applies: shown with its state, but not controllable
   holiday?: boolean; // set (true) when the Holiday label applies
 }

@@ -18,7 +18,7 @@ const readLocationFromHaOperation = async (locationId: string): Promise<IRespons
     }
     const device: IDevice = {deviceId: s.entity_id, label: label(s), roomId: roomId, value: deviceValueOf(s)};
     // switches say whether they dim, so the dashboard only sends levels to those
-    return [withLabelFlags(snapshot, type === 'switch' ? {...device, dimmable: isDimmable(s), kind: domainOf(s.entity_id) as ISwitchKind} : device, s.entity_id)];
+    return [withLabelFlags(snapshot, type === 'switch' ? {...device, dimmable: isDimmable(s), kind: domainOf(s.entity_id) as ISwitchKind, ...(s.attributes.icon ? {haIcon: s.attributes.icon} : {})} : device, s.entity_id)];
   });
 
   const scenes = states.flatMap((s): IScene[] => {
