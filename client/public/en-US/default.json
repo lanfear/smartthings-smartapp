@@ -52,6 +52,13 @@
         "installedAppId": "Installed App ID"
       }
     },
+    "energy": {
+      "sectionName": "Energy",
+      "group": {
+        "plugs": "Power - Plugs",
+        "home": "Power - Whole home"
+      }
+    },
     "climate": {
       "sectionName": "Climate",
       "group": {

@@ -305,7 +305,7 @@ const MeasurementGroupSection: React.FC<IMeasurementGroupSectionProps> = ({group
   // offline sensors can hold a months-old value, so the current average only uses sensors that are reporting
   const currentValues = readings.filter(r => r.healthState !== 'OFFLINE').flatMap(r => (r.value === null ? [] : [r.value]));
   const currentAverage = currentValues.length ? currentValues.reduce((a, v) => a + v, 0) / currentValues.length : null;
-  const hasAverage = averageStats.avg !== null;
+  const hasAverage = !group.hideAverage && averageStats.avg !== null;
 
   const chartSeries: IChartSeries[] = useMemo(() => [
     ...comparedReadings.flatMap(r => {

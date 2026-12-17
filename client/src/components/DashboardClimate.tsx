@@ -9,13 +9,14 @@ import {
   getSeriesLabel,
   historyRanges,
   msPerHour,
+  type IClimateMeasurementType,
   type IHistoryRange
 } from '../factories/measurementFactory';
 import {readStorage, writeStorage} from '../factories/storageFactory';
 import {DashboardChipToggle, DashboardTitle} from '../factories/styleFactory';
 import {useDeviceData, useLocationIdParam} from '../store/DeviceContextStore';
 import {useMeasurementHistoryStore, useMeasurementStore, type IMeasurementHistoryStore, type IMeasurementStore} from '../store/MeasurementContextStore';
-import type {IMeasurementReading, IMeasurementType, IResponseMeasurementHistory, Nullable} from '../types/sharedContracts';
+import type {IMeasurementReading, IResponseMeasurementHistory, Nullable} from '../types/sharedContracts';
 import LocationRequiredHint from './LocationRequiredHint';
 import MeasurementGroupSection from './MeasurementGroupSection';
 
@@ -60,14 +61,14 @@ const DashboardClimate: React.FC = () => {
     battery: useMeasurementStore('battery'),
     heatingSetpoint: useMeasurementStore('heatingSetpoint'),
     coolingSetpoint: useMeasurementStore('coolingSetpoint')
-  } satisfies Record<IMeasurementType, IMeasurementStore>;
+  } satisfies Record<IClimateMeasurementType, IMeasurementStore>;
   const historyByMeasurement = {
     temperature: useMeasurementHistoryStore('temperature', historyOptions),
     humidity: useMeasurementHistoryStore('humidity', historyOptions),
     battery: useMeasurementHistoryStore('battery', historyOptions),
     heatingSetpoint: useMeasurementHistoryStore('heatingSetpoint', historyOptions),
     coolingSetpoint: useMeasurementHistoryStore('coolingSetpoint', historyOptions)
-  } satisfies Record<IMeasurementType, IMeasurementHistoryStore>;
+  } satisfies Record<IClimateMeasurementType, IMeasurementHistoryStore>;
 
   // memoized on the stores' own (stable) data so a section only rebuilds its chart when its own data changes
   const temperatureReadings = currentByMeasurement.temperature.measurementData.readings;
@@ -81,7 +82,7 @@ const DashboardClimate: React.FC = () => {
     battery: batteryReadings,
     heatingSetpoint: heatingSetpointReadings,
     coolingSetpoint: coolingSetpointReadings
-  } satisfies Record<IMeasurementType, IMeasurementReading[]>), [temperatureReadings, humidityReadings, batteryReadings, heatingSetpointReadings, coolingSetpointReadings]);
+  } satisfies Record<IClimateMeasurementType, IMeasurementReading[]>), [temperatureReadings, humidityReadings, batteryReadings, heatingSetpointReadings, coolingSetpointReadings]);
 
   // the fixed charts plus one rooms chart per HA floor
   const measurementGroups = useMemo(() => getMeasurementGroups(getFloorGroups(deviceData)), [deviceData]);
@@ -101,7 +102,7 @@ const DashboardClimate: React.FC = () => {
   const heatingSetpointHistory = historyByMeasurement.heatingSetpoint.historyData;
   const coolingSetpointHistory = historyByMeasurement.coolingSetpoint.historyData;
   const referencesByGroup = useMemo(() => {
-    const referenceHistory: Partial<Record<IMeasurementType, IResponseMeasurementHistory>> = {heatingSetpoint: heatingSetpointHistory, coolingSetpoint: coolingSetpointHistory};
+    const referenceHistory: Partial<Record<IClimateMeasurementType, IResponseMeasurementHistory>> = {heatingSetpoint: heatingSetpointHistory, coolingSetpoint: coolingSetpointHistory};
     return new Map(measurementGroups.map(group => [
       group.id,
       (group.references ?? []).map(ref => ({...ref, readings: readingsByMeasurement[ref.measurement], history: referenceHistory[ref.measurement] ?? null}))

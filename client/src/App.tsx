@@ -9,6 +9,7 @@ import {SWRConfig} from 'swr';
 import DashboardActivity from './components/DashboardActivity';
 import DashboardApps from './components/DashboardApps';
 import DashboardClimate from './components/DashboardClimate';
+import DashboardEnergy from './components/DashboardEnergy';
 import DashboardRooms from './components/DashboardRooms';
 import DashboardScenes from './components/DashboardScenes';
 import DebugInfo from './components/DebugInfo';
@@ -78,6 +79,10 @@ const App: React.FC = () => {
               <Route
                 path={`${global.routing.dashboardSegment}/:locationId/climate`}
                 element={(<DashboardClimate />)}
+              />
+              <Route
+                path={`${global.routing.dashboardSegment}/:locationId/energy`}
+                element={(<DashboardEnergy />)}
               />
               <Route
                 path={`${global.routing.dashboardSegment}/:locationId/activity`}
