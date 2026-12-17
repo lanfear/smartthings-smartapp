@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import global from '../constants/global';
+import {getRoomShortName} from '../factories/floorFactory';
 import {
   DashboardTitle,
   DashboardSubTitle,
@@ -16,15 +17,10 @@ import {
 } from '../factories/styleFactory';
 import executeScene from '../operations/executeScene';
 import {getSceneRoomIds, revalidateDeviceDataForLocation, useDeviceData, useLocationIdParam} from '../store/DeviceContextStore';
-import type {IRoom, Nullable} from '../types/sharedContracts';
+import type {Nullable} from '../types/sharedContracts';
 import LocationRequiredHint from './LocationRequiredHint';
 
 // rooms are named 'Floor - Room' throughout this app (see Room.tsx) - show just the room part; a scene's room is its HA area
-const getRoomDisplayName = (room: IRoom): string => {
-  const roomParts = room.name.split(' - ');
-  return roomParts.length > 1 ? roomParts[1] : roomParts[0];
-};
-
 const DashboardScenes: React.FC = () => {
   const {t} = useTranslation();
   useLocationIdParam();
@@ -73,7 +69,7 @@ const DashboardScenes: React.FC = () => {
                   {t('dashboard.scene.header.rooms')}
                 </DashboardCardFieldLabel>
                 <DashboardCardFieldValue>
-                  {deviceData.rooms.filter(r => getSceneRoomIds(s).includes(r.roomId)).map(getRoomDisplayName).join(', ')}
+                  {deviceData.rooms.filter(r => getSceneRoomIds(s).includes(r.roomId)).map(r => getRoomShortName(r.name)).join(', ')}
                 </DashboardCardFieldValue>
               </DashboardCardField>
             </DashboardCardBody>

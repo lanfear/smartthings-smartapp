@@ -16,6 +16,7 @@ import {
   type IActivityRange,
   type IActivityRoom
 } from '../factories/activityFactory';
+import type {IFloorGroup} from '../factories/floorFactory';
 import {chartInk} from '../factories/measurementFactory';
 import {readStorage, writeStorage} from '../factories/storageFactory';
 import {DashboardChipToggle, DashboardTitle, GlassPanel} from '../factories/styleFactory';
@@ -322,8 +323,7 @@ const DashboardActivity: React.FC = () => {
   }, [idleMinutes]);
 
   const {activityData, isValidating} = useActivityStore(range.hours);
-  const roomNames = useMemo(() => new Map(deviceData.rooms.map(r => [r.roomId, r.name])), [deviceData.rooms]);
-  const rooms = useMemo(() => (activityData ? buildActivityRooms(activityData, roomNames, idleMinutes * msPerMinute) : []), [activityData, roomNames, idleMinutes]);
+  const rooms = useMemo(() => (activityData ? buildActivityRooms(activityData, deviceData, idleMinutes * msPerMinute) : []), [activityData, deviceData, idleMinutes]);
 
   const scale = useMemo(() => createScale(activityData?.since ?? 0, activityData?.until ?? 0), [activityData]);
   const gridTimes = useMemo(() => getGridTimes(scale.since, scale.until, range.gridHours), [scale, range.gridHours]);
@@ -340,12 +340,8 @@ const DashboardActivity: React.FC = () => {
     setHover(next);
   }, []);
 
-  const floorName = (level: number): string => {
-    if (level < 0) {
-      return t('dashboard.activity.floor.other');
-    }
-    return level === 0 ? t('dashboard.activity.floor.basement') : t('dashboard.activity.floor.level', {level});
-  };
+  // the HA floor's name; rooms without a floor are shown together, last
+  const floorName = (floor: Nullable<IFloorGroup>): string => floor?.name ?? t('dashboard.activity.floor.other');
 
   if (!deviceData.locationId) {
     return <LocationRequiredHint sectionName={t('dashboard.activity.sectionName')} />;
@@ -359,9 +355,9 @@ const DashboardActivity: React.FC = () => {
     const idleTotal = totalDuration(room.idle);
     return (
       <React.Fragment key={room.roomId}>
-        {(index === 0 || rooms[index - 1].floorLevel !== room.floorLevel) && (
+        {(index === 0 || rooms[index - 1].floor?.key !== room.floor?.key) && (
           <FloorHeader>
-            {floorName(room.floorLevel)}
+            {floorName(room.floor)}
           </FloorHeader>
         )}
         <RoomName title={t('dashboard.activity.roomDetail', {motion: room.motionCount, lights: room.lightCount})}>

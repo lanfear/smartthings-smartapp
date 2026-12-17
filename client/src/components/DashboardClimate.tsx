@@ -3,10 +3,11 @@ import {useTranslation} from 'react-i18next';
 import {useLocation} from 'react-router-dom';
 import styled from 'styled-components';
 import global from '../constants/global';
+import {getFloorGroups, getFloorGroupsByRoom, thermostatFloorId} from '../factories/floorFactory';
 import {
+  getMeasurementGroups,
   getSeriesLabel,
   historyRanges,
-  measurementGroups,
   msPerHour,
   type IHistoryRange
 } from '../factories/measurementFactory';
@@ -14,7 +15,7 @@ import {readStorage, writeStorage} from '../factories/storageFactory';
 import {DashboardChipToggle, DashboardTitle} from '../factories/styleFactory';
 import {useDeviceData, useLocationIdParam} from '../store/DeviceContextStore';
 import {useMeasurementHistoryStore, useMeasurementStore, type IMeasurementHistoryStore, type IMeasurementStore} from '../store/MeasurementContextStore';
-import type {IMeasurementReading, IMeasurementType, IResponseMeasurementHistory} from '../types/sharedContracts';
+import type {IMeasurementReading, IMeasurementType, IResponseMeasurementHistory, Nullable} from '../types/sharedContracts';
 import LocationRequiredHint from './LocationRequiredHint';
 import MeasurementGroupSection from './MeasurementGroupSection';
 
@@ -82,10 +83,19 @@ const DashboardClimate: React.FC = () => {
     coolingSetpoint: coolingSetpointReadings
   } satisfies Record<IMeasurementType, IMeasurementReading[]>), [temperatureReadings, humidityReadings, batteryReadings, heatingSetpointReadings, coolingSetpointReadings]);
 
+  // the fixed charts plus one rooms chart per HA floor
+  const measurementGroups = useMemo(() => getMeasurementGroups(getFloorGroups(deviceData)), [deviceData]);
+  // a reading's HA floor: its room's, except the thermostat (the device reporting setpoints), which counts as thermostatFloorId
+  const floorKeyOf = useMemo(() => {
+    const floorByRoom = getFloorGroupsByRoom(deviceData);
+    const thermostatIds = new Set(heatingSetpointReadings.map(r => r.deviceId));
+    return (r: IMeasurementReading): Nullable<string> => (thermostatIds.has(r.deviceId) ? thermostatFloorId : floorByRoom.get(r.roomId ?? '')?.key ?? null);
+  }, [deviceData, heatingSetpointReadings]);
+
   const readingsByGroup = useMemo(() => new Map(measurementGroups.map(group => [
     group.id,
-    readingsByMeasurement[group.measurement].filter(r => group.includes(getSeriesLabel(r)))
-  ])), [readingsByMeasurement]);
+    readingsByMeasurement[group.measurement].filter(r => group.includes(getSeriesLabel(r)) && (!group.floor || floorKeyOf(r) === group.floor.key))
+  ])), [measurementGroups, readingsByMeasurement, floorKeyOf]);
 
   // reference lines (setpoints) only need their history - the groups' own measurements get theirs per section below
   const heatingSetpointHistory = historyByMeasurement.heatingSetpoint.historyData;
@@ -96,7 +106,7 @@ const DashboardClimate: React.FC = () => {
       group.id,
       (group.references ?? []).map(ref => ({...ref, readings: readingsByMeasurement[ref.measurement], history: referenceHistory[ref.measurement] ?? null}))
     ]));
-  }, [readingsByMeasurement, heatingSetpointHistory, coolingSetpointHistory]);
+  }, [measurementGroups, readingsByMeasurement, heatingSetpointHistory, coolingSetpointHistory]);
 
   const roomNames = useMemo(() => new Map(deviceData.rooms.map(r => [r.roomId, r.name])), [deviceData.rooms]);
 

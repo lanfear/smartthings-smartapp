@@ -2,6 +2,7 @@ import React, {useCallback, useMemo, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import styled from 'styled-components';
 import global from '../constants/global';
+import {getRoomShortName} from '../factories/floorFactory';
 import {
   averageLine,
   buildDisplayGrid,
@@ -10,6 +11,7 @@ import {
   formatValue,
   getOutlierKeys,
   getSeriesKey,
+  getMeasurementGroupTitle,
   getSeriesLabel,
   getSeriesStats,
   getValueStats,
@@ -238,15 +240,6 @@ const StatusIcon = styled.span<{color: string}>`
   color: ${props => props.color};
 `;
 
-// rooms are named 'Floor - Room' throughout this app (see Room.tsx) - show just the room part
-const getRoomDisplayName = (roomName: string | undefined): string => {
-  if (!roomName) {
-    return '—';
-  }
-  const roomParts = roomName.split(' - ');
-  return roomParts.length > 1 ? roomParts[1] : roomParts[0];
-};
-
 const getStatus = (healthState: Nullable<string>): {icon: string; color: string; labelKey: string} => {
   if (healthState === 'ONLINE') {
     return {icon: '●', color: statusColor.good, labelKey: 'dashboard.climate.status.online'};
@@ -337,7 +330,7 @@ const MeasurementGroupSection: React.FC<IMeasurementGroupSectionProps> = ({group
     return firstIdx >= 0 ? grid.xs[firstIdx] : history?.since ?? 0;
   }, [grid, history]);
 
-  const groupName = t(`dashboard.climate.group.${group.id}`);
+  const groupName = t(...getMeasurementGroupTitle(group));
 
   return (
     <Section
@@ -591,7 +584,7 @@ const MeasurementGroupSection: React.FC<IMeasurementGroupSectionProps> = ({group
                     {t('dashboard.climate.header.room')}
                   </DashboardCardFieldLabel>
                   <DashboardCardFieldValue>
-                    {getRoomDisplayName(roomNames.get(r.roomId))}
+                    {getRoomShortName(roomNames.get(r.roomId))}
                   </DashboardCardFieldValue>
                 </DashboardCardField>
                 <DashboardCardField>
