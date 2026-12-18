@@ -55,6 +55,10 @@ const sensorMatchers: Partial<Record<IMeasurementType, ISensorMatcher>> = {
 const powerUnitScales: Record<string, number> = {mW: 0.001, W: 1, kW: 1000, MW: 1000000};
 const powerMeasurements: IMeasurementType[] = ['power', 'powerFlow', 'solarPanels'];
 
+// measurements whose sensors are often diagnostic entities, which the dashboard otherwise leaves out: battery levels,
+// and power readings some devices file as diagnostic (eg. a UPS's real power)
+const categorizedMeasurements: IMeasurementType[] = ['battery', 'power'];
+
 /**
  * The label a sensor is charted under, when it isn't HA's name for it: the Powerwall's flows by their role, and solar
  * panels numbered by inverter serial ('Panel 1'...) unless renamed in HA (HA only names them by serial).
@@ -90,7 +94,7 @@ const toEpoch = (iso: string | undefined): Nullable<number> => {
 
 /**
  * Every listed entity reporting the measurement, with its current value (see provider/haRegistry.ts for which entities
- * are listed; battery levels are diagnostic entities, so those are allowed for battery). Pass a snapshot to share one
+ * are listed; diagnostic entities are allowed for the categorizedMeasurements). Pass a snapshot to share one
  * read of HA across several measurements.
  */
 const listMeasurementEntitiesFromHaOperation = async (measurement: IMeasurementType, haSnapshot?: IHaSnapshot): Promise<IHaMeasurementEntity[]> => {
@@ -115,7 +119,7 @@ const listMeasurementEntitiesFromHaOperation = async (measurement: IMeasurementT
 
   return relabel(measurement, states.flatMap((s): IHaMeasurementEntity[] => {
     const domain = s.entity_id.split('.')[0];
-    if (sensorMatcher && domain === 'sensor' && sensorMatcher(s.attributes.device_class, entryOf(s.entity_id)) && isListed(s.entity_id, measurement === 'battery')) {
+    if (sensorMatcher && domain === 'sensor' && sensorMatcher(s.attributes.device_class, entryOf(s.entity_id)) && isListed(s.entity_id, categorizedMeasurements.includes(measurement))) {
       const reportedAt = toEpoch((s as IHaState).last_reported ?? s.last_updated);
       const unit = toUnit(s.attributes.unit_of_measurement);
       if (!powerMeasurements.includes(measurement)) {
