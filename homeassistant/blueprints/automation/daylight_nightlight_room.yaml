@@ -143,8 +143,7 @@ blueprint:
         extra_off_switches:
           name: Also turn off
           description: >-
-            Turned off with the rest when the room goes idle, but never turned on by a rule (eg. a lamp someone switches
-            on by hand). Transitions don't touch them.
+            Additional devices turned off when idle timer expires, maybe other devices in room should also go off if they are on for other reasons?
           default: []
           selector:
             entity:
