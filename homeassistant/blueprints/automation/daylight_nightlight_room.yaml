@@ -18,7 +18,9 @@ blueprint:
     - **Nightlight**: same, between *Day ⇨ Night* and *End of Night*, for the Nightlight switches.
 
     - **Transition**: at *Day ⇨ Night*, if any Daylight switch is on, the Daylight-only switches turn off
-    and the Nightlight switches move to the Nightlight level.
+    and the Nightlight switches move to the Nightlight level. And the other way at *End of Night*, when night runs
+    straight into day (*End of Night* = *Start of Day*): if any Nightlight switch is on, the Nightlight-only switches
+    turn off and the Daylight switches move to the Daylight level.
 
     - **Idle**: after the idle timeout with no motion, every Daylight and Nightlight switch turns off. Every 5 minutes
     it also checks for lights left on (a dropped-out sensor, or a countdown lost when automations reloaded) and turns
@@ -46,7 +48,9 @@ blueprint:
             boolean: {}
         enable_transition:
           name: Transition
-          description: Only runs while Daylight and Nightlight are both on.
+          description: >-
+            Day ⇨ Night, and Night ⇨ Day when End of Night is Start of Day. Only runs while Daylight and Nightlight are
+            both on.
           default: true
           selector:
             boolean: {}
@@ -233,6 +237,10 @@ triggers:
     id: transition
     enabled: "{{ enable_transition and enable_daylight and enable_nightlight }}"
     at: !input day_night_time
+  - trigger: time
+    id: transition_to_day
+    enabled: "{{ enable_transition and enable_daylight and enable_nightlight }}"
+    at: !input night_end_time
 
 variables:
   motion_sensors: !input motion_sensors
@@ -246,6 +254,8 @@ variables:
   day_level: !input day_level
   night_level: !input night_level
   level_transition: !input level_transition
+  day_start_time: !input day_start_time
+  night_end_time: !input night_end_time
 
   motion_delay_s: >-
     {{ (motion_delay.days | default(0)) * 86400 + (motion_delay.hours | default(0)) * 3600
@@ -274,6 +284,7 @@ variables:
     {% endfor %}
     {{ ns.out }}
   day_only_switches: "{{ day_switches | reject('in', night_switches) | list }}"
+  night_only_switches: "{{ night_switches | reject('in', day_switches) | list }}"
 
   # dimmable = a light with any color mode besides plain on/off; the rest just turn on
   dimmable_lights: >-
@@ -361,11 +372,23 @@ conditions:
           - condition: template
             value_template: "{{ day_switches | select('is_state', 'on') | list | count > 0 }}"
 
+      # the same, back to day - only when night runs straight into day, else the Daylight rule takes over at Start of
+      # Day by itself (today_at evens out 'HH:MM' and 'HH:MM:SS')
+      - alias: Transition to day
+        condition: and
+        conditions: &transition_to_day_checks
+          - condition: template
+            value_template: >-
+              {{ enable_transition and enable_daylight and enable_nightlight and trigger.id == 'transition_to_day'
+                 and today_at(night_end_time) == today_at(day_start_time) }}
+          - condition: template
+            value_template: "{{ night_switches | select('is_state', 'on') | list | count > 0 }}"
+
 actions:
   - choose:
       - alias: Daylight
         conditions: *daylight_checks
-        sequence:
+        sequence: &day_on
           - if:
               - condition: template
                 value_template: "{{ day_dim | count > 0 }}"
@@ -430,3 +453,15 @@ actions:
                 target:
                   entity_id: "{{ day_only_switches }}"
           - sequence: *night_on
+
+      - alias: Transition to day
+        conditions: *transition_to_day_checks
+        sequence:
+          - if:
+              - condition: template
+                value_template: "{{ night_only_switches | count > 0 }}"
+            then:
+              - action: homeassistant.turn_off
+                target:
+                  entity_id: "{{ night_only_switches }}"
+          - sequence: *day_on
