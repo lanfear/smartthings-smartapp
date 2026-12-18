@@ -22,7 +22,7 @@ blueprint:
     straight into day (*End of Night* = *Start of Day*): if any Nightlight switch is on, the Nightlight-only switches
     turn off and the Daylight switches move to the Daylight level.
 
-    - **Idle**: after the idle timeout with no motion, every Daylight and Nightlight switch turns off. Every 5 minutes
+    - **Idle**: after the idle timeout with no motion, every Daylight, Nightlight and *Also turn off* switch turns off. Every 5 minutes
     it also checks for lights left on (a dropped-out sensor, or a countdown lost when automations reloaded) and turns
     off those a rule turned on or that have seen motion since they came on - lights turned on by hand stay on.
 
@@ -132,6 +132,19 @@ blueprint:
         night_active_switches:
           name: Nightlight active switches
           description: Also turned on by the Nightlight rule (in addition to the control switch).
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain:
+                    - light
+                    - switch
+        extra_off_switches:
+          name: Also turn off
+          description: >-
+            Turned off with the rest when the room goes idle, but never turned on by a rule (eg. a lamp someone switches
+            on by hand). Transitions don't touch them.
           default: []
           selector:
             entity:
@@ -251,6 +264,7 @@ variables:
   day_active_switches: !input day_active_switches
   night_control_switch: !input night_control_switch
   night_active_switches: !input night_active_switches
+  extra_off_switches: !input extra_off_switches
   day_level: !input day_level
   night_level: !input night_level
   level_transition: !input level_transition
@@ -268,6 +282,8 @@ variables:
   day_switches: "{{ ([day_control_switch] + day_active_switches) | unique | list }}"
   night_switches: "{{ ([night_control_switch] + night_active_switches) | unique | list }}"
   all_switches: "{{ (day_switches + night_switches) | unique | list }}"
+  # what going idle turns off: every rule's switches, plus the ones only ever turned off
+  off_switches: "{{ (all_switches + extra_off_switches) | unique | list }}"
 
   # the idle sweep's lights: on, and either turned on by an automation (HA gives that change a parent context; a
   # change by hand, at the wall or from the dashboard has none) or seen motion since they came on (a sensor went off
@@ -275,7 +291,7 @@ variables:
   sweep_switches: >-
     {% set sensors = expand(motion_sensors) | selectattr('state', 'eq', 'off') | list %}
     {% set ns = namespace(out=[]) %}
-    {% for e in all_switches if is_state(e, 'on') %}
+    {% for e in off_switches if is_state(e, 'on') %}
       {% set light = expand(e) | first %}
       {% if light.context.parent_id is not none
          or sensors | selectattr('last_changed', 'gt', light.last_changed) | list | count > 0 %}
@@ -433,7 +449,7 @@ actions:
         sequence:
           - action: homeassistant.turn_off
             target:
-              entity_id: "{{ all_switches }}"
+              entity_id: "{{ off_switches }}"
 
       - alias: Idle sweep
         conditions: *sweep_checks
