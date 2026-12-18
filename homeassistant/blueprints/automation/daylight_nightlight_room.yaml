@@ -22,7 +22,7 @@ blueprint:
     straight into day (*End of Night* = *Start of Day*): if any Nightlight switch is on, the Nightlight-only switches
     turn off and the Daylight switches move to the Daylight level.
 
-    - **Idle**: after the idle timeout with no motion, every Daylight, Nightlight and *Also turn off* switch turns off. Every 5 minutes
+    - **Idle**: after the idle timeout with no motion, every Daylight, Nightlight and *Also turn off* switch turns off (dimmable lights fade off over the *Fade time*, as they fade on). Every 5 minutes
     it also checks for lights left on (a dropped-out sensor, or a countdown lost when automations reloaded) and turns
     off those a rule turned on or that have seen motion since they came on - lights turned on by hand stay on.
 
@@ -202,7 +202,7 @@ blueprint:
               unit_of_measurement: "%"
         level_transition:
           name: Fade time
-          description: Seconds a dimmable light takes to reach its level.
+          description: Seconds a dimmable light takes to fade on to its level, or off.
           default: 5
           selector:
             number:
@@ -302,10 +302,10 @@ variables:
   day_only_switches: "{{ day_switches | reject('in', night_switches) | list }}"
   night_only_switches: "{{ night_switches | reject('in', day_switches) | list }}"
 
-  # dimmable = a light with any color mode besides plain on/off; the rest just turn on
+  # dimmable = a light with any color mode besides plain on/off; these fade on and off, the rest just switch
   dimmable_lights: >-
     {% set ns = namespace(out=[]) %}
-    {% for e in all_switches if e.startswith('light.') %}
+    {% for e in off_switches if e.startswith('light.') %}
       {% if (state_attr(e, 'supported_color_modes') or ['onoff']) | reject('eq', 'onoff') | list | count > 0 %}
         {% set ns.out = ns.out + [e] %}
       {% endif %}
@@ -447,37 +447,46 @@ actions:
       - alias: Idle
         conditions: *idle_checks
         sequence:
-          - action: homeassistant.turn_off
-            target:
-              entity_id: "{{ off_switches }}"
+          - variables:
+              to_off: "{{ off_switches }}"
+          # turns off to_off: dimmable lights fade out over the fade time, the rest switch off
+          - sequence: &turn_off
+              - if:
+                  - condition: template
+                    value_template: "{{ to_off | select('in', dimmable_lights) | list | count > 0 }}"
+                then:
+                  - action: light.turn_off
+                    target:
+                      entity_id: "{{ to_off | select('in', dimmable_lights) | list }}"
+                    data:
+                      transition: "{{ level_transition }}"
+              - if:
+                  - condition: template
+                    value_template: "{{ to_off | reject('in', dimmable_lights) | list | count > 0 }}"
+                then:
+                  - action: homeassistant.turn_off
+                    target:
+                      entity_id: "{{ to_off | reject('in', dimmable_lights) | list }}"
 
       - alias: Idle sweep
         conditions: *sweep_checks
         sequence:
-          - action: homeassistant.turn_off
-            target:
-              entity_id: "{{ sweep_switches }}"
+          - variables:
+              to_off: "{{ sweep_switches }}"
+          - sequence: *turn_off
 
       - alias: Transition
         conditions: *transition_checks
         sequence:
-          - if:
-              - condition: template
-                value_template: "{{ day_only_switches | count > 0 }}"
-            then:
-              - action: homeassistant.turn_off
-                target:
-                  entity_id: "{{ day_only_switches }}"
+          - variables:
+              to_off: "{{ day_only_switches }}"
+          - sequence: *turn_off
           - sequence: *night_on
 
       - alias: Transition to day
         conditions: *transition_to_day_checks
         sequence:
-          - if:
-              - condition: template
-                value_template: "{{ night_only_switches | count > 0 }}"
-            then:
-              - action: homeassistant.turn_off
-                target:
-                  entity_id: "{{ night_only_switches }}"
+          - variables:
+              to_off: "{{ night_only_switches }}"
+          - sequence: *turn_off
           - sequence: *day_on
