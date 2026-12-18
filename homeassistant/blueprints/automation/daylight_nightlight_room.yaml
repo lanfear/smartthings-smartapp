@@ -20,7 +20,9 @@ blueprint:
     - **Transition**: at *Day ⇨ Night*, if any Daylight switch is on, the Daylight-only switches turn off
     and the Nightlight switches move to the Nightlight level.
 
-    - **Idle**: after the idle timeout with no motion, every Daylight and Nightlight switch turns off.
+    - **Idle**: after the idle timeout with no motion, every Daylight and Nightlight switch turns off. Every 5 minutes
+    it also checks for lights left on (a dropped-out sensor, or a countdown lost when automations reloaded) and turns
+    off those a rule turned on or that have seen motion since they came on - lights turned on by hand stay on.
 
   input:
     rules_section:
@@ -195,9 +197,10 @@ blueprint:
 mode: queued
 max_exceeded: silent
 
-# all four rules share one trace history; motion runs that stop at the conditions are traced too
+# all four rules share one trace history; runs that stop at the conditions are traced too, including the idle sweep's
+# (every 5 minutes), so it's kept long enough to hold a few hours of them
 trace:
-  stored_traces: 20
+  stored_traces: 60
 
 # rendered once when the automation loads (limited templates), so the triggers of rules that are off stay disabled
 trigger_variables:
@@ -220,6 +223,12 @@ triggers:
     entity_id: !input motion_sensors
     to: "off"
     for: !input idle_timeout
+  # catches lights the motion-off trigger missed: a sensor that dropped out, or a countdown HA dropped when the
+  # automation restarted (automations reloaded, HA restarted, paused and resumed)
+  - trigger: time_pattern
+    id: sweep
+    enabled: "{{ enable_idle }}"
+    minutes: "/5"
   - trigger: time
     id: transition
     enabled: "{{ enable_transition and enable_daylight and enable_nightlight }}"
@@ -249,6 +258,21 @@ variables:
   day_switches: "{{ ([day_control_switch] + day_active_switches) | unique | list }}"
   night_switches: "{{ ([night_control_switch] + night_active_switches) | unique | list }}"
   all_switches: "{{ (day_switches + night_switches) | unique | list }}"
+
+  # the idle sweep's lights: on, and either turned on by an automation (HA gives that change a parent context; a
+  # change by hand, at the wall or from the dashboard has none) or seen motion since they came on (a sensor went off
+  # after it). lights turned on by hand with no motion since are left alone, also while a sensor is disconnected
+  sweep_switches: >-
+    {% set sensors = expand(motion_sensors) | selectattr('state', 'eq', 'off') | list %}
+    {% set ns = namespace(out=[]) %}
+    {% for e in all_switches if is_state(e, 'on') %}
+      {% set light = expand(e) | first %}
+      {% if light.context.parent_id is not none
+         or sensors | selectattr('last_changed', 'gt', light.last_changed) | list | count > 0 %}
+        {% set ns.out = ns.out + [e] %}
+      {% endif %}
+    {% endfor %}
+    {{ ns.out }}
   day_only_switches: "{{ day_switches | reject('in', night_switches) | list }}"
 
   # dimmable = a light with any color mode besides plain on/off; the rest just turn on
@@ -300,18 +324,32 @@ conditions:
           - condition: template
             value_template: *motion_ready
 
-      # the ANY/ALL choice is inverted here, as in the SmartApp
+      # the ANY/ALL choice is inverted here, as in the SmartApp. a sensor that's unknown or unavailable counts as idle,
+      # so one that dropped out can't keep the room's lights on
       - alias: Idle
         condition: and
         conditions: &idle_checks
           - condition: template
             value_template: "{{ enable_idle and trigger.id == 'motion_off' }}"
           - condition: template
-            value_template: >-
+            value_template: &room_idle >-
               {% set cutoff = now() - timedelta(seconds=idle_timeout_s - 1) %}
-              {% set idle = expand(motion_sensors) | selectattr('state', 'eq', 'off')
+              {% set idle = expand(motion_sensors) | rejectattr('state', 'eq', 'on')
                  | selectattr('last_changed', 'le', cutoff) | list | count %}
               {{ idle >= (1 if require_all_motion else motion_sensors | count) }}
+
+      # lights the motion-off trigger missed. stops here (no action) on the usual run, when nothing is left on
+      - alias: Idle sweep
+        condition: and
+        conditions: &sweep_checks
+          - condition: template
+            value_template: "{{ enable_idle and trigger.id == 'sweep' }}"
+          - condition: template
+            value_template: "{{ sweep_switches | count > 0 }}"
+          - condition: template
+            value_template: "{{ expand(motion_sensors) | selectattr('state', 'eq', 'on') | list | count == 0 }}"
+          - condition: template
+            value_template: *room_idle
 
       # only while Daylight and Nightlight are both on (the SmartApp's enableTransitionRule)
       - alias: Transition
@@ -373,6 +411,13 @@ actions:
           - action: homeassistant.turn_off
             target:
               entity_id: "{{ all_switches }}"
+
+      - alias: Idle sweep
+        conditions: *sweep_checks
+        sequence:
+          - action: homeassistant.turn_off
+            target:
+              entity_id: "{{ sweep_switches }}"
 
       - alias: Transition
         conditions: *transition_checks
